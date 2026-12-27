@@ -21,3 +21,8 @@ The publisher scans new revisions for secrets and disallowed files before pushin
 전용 Linux Runner가 5분마다 공개 대상 브랜치를 확인합니다. 게시가 지연되면 원격 브랜치의 커밋과 검사 결과를 먼저 확인하세요. 연결이 복구되면 다음 주기에 다시 검사합니다. 공개 저장소로 직접 푸시하거나 강제 푸시하지 마세요.
 
 A dedicated Linux runner checks the release branch every five minutes. After an outage, it rechecks pending revisions on the next cycle. Compare the two branch tips and review the gate result before retrying. Do not push directly or force-push to the public repository.
+
+### 동기화 확인 / Checking synchronization
+
+- 두 저장소의 `main` 커밋 ID가 같으면 재게시할 필요가 없습니다. GitHub Actions의 성공 여부는 별도로 확인하세요.
+- If the two main branches point to the same commit, no further push is needed. Check the GitHub Actions result separately.
