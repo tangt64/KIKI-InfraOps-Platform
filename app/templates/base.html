@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}KIKI OPS{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css?v=20260622-unified" />
+  <link rel="stylesheet" href="/static/shell.css?v=20261223" />
+  <link rel="stylesheet" href="/static/workspace.css?v=builder-13" />
+  <link rel="icon" href="data:," />
+</head>
+<body>
+  {% include "shared_header.html" %}
+
+  <main class="container {% block main_class %}{% endblock %}">
+    {% if active_page != "dashboard" %}
+    {% include "menu_guide.html" %}
+    {% include "agent_strip.html" %}
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+
+  {% block scripts %}
+  <script src="/static/app.js?v=builder-4"></script>
+  {% endblock %}
+</body>
+</html>

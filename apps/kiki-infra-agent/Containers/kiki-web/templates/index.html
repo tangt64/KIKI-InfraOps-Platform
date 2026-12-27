@@ -1,0 +1,1270 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>연결 · 진단 | KIKI OPS</title>
+  <link rel="stylesheet" href="/console/static/style.css?v=20260910-connections" />
+  <link rel="stylesheet" href="/static/shell.css?v=20260910-evidence" />
+  <link rel="stylesheet" href="/static/workspace.css?v=1" />
+  <link rel="icon" href="data:," />
+</head>
+<body>
+  {% include "shared_header.html" %}
+
+  <main class="connection-console">
+    <h1>연결 · 진단</h1>
+    <p class="help-text">대상을 선택해 연결을 확인하세요. 일반 서버는 서버 목록에서 SSH 확인과 로그 수집을 진행합니다.</p>
+    {% include "menu_guide.html" %}
+    {% include "agent_strip.html" %}
+    <nav class="tabs" aria-label="연결 대상 선택">
+      <button class="tab-button active" data-tab="dashboard" aria-pressed="true" aria-controls="tab-dashboard" type="button">연결 상태</button>
+      <button class="tab-button" data-tab="k8s" aria-pressed="false" aria-controls="tab-k8s" type="button">Kubernetes</button>
+      <button class="tab-button" data-tab="openstack" aria-pressed="false" aria-controls="tab-openstack" type="button">OpenStack</button>
+      <a class="ghost-button" href="/nodes">일반 서버 ↗</a>
+      <button class="tab-button" data-tab="account" aria-pressed="false" aria-controls="tab-account" type="button">활동 이력</button>
+      <details class="console-advanced"><summary>고급 진단</summary><div>
+        <button class="tab-button" data-tab="logops" aria-pressed="false" aria-controls="tab-logops" type="button">외부 LogOps</button>
+        <button class="tab-button" data-tab="planner" aria-pressed="false" aria-controls="tab-planner" type="button">요청 옵션 분석</button>
+        <button class="tab-button" data-tab="aiops" aria-pressed="false" aria-controls="tab-aiops" type="button">외부 장애 API</button>
+      </div></details>
+    </nav>
+
+    <section id="tab-account" class="tab-content">
+      <div class="section-heading with-actions">
+        <div>
+          <h2>활동 이력</h2>
+          <p>로그인 토큰으로 생성, 실행, 진단, 등록 같은 Console 작업 이력을 기록합니다.</p>
+        </div>
+        <div class="action-row compact">
+          <button class="ghost-button" id="history-refresh" type="button">히스토리 조회</button>
+        </div>
+      </div>
+
+      <div class="status-grid">
+        <div class="metric">
+          <span>로그인 상태</span>
+          <strong id="account-status">확인 중</strong>
+        </div>
+        <div class="metric wide-metric">
+          <span>사용자</span>
+          <strong id="account-username">-</strong>
+        </div>
+      </div>
+
+      <div class="output-grid account-history">
+        <div>
+          <label>히스토리 요약</label>
+          <pre id="history-summary"></pre>
+        </div>
+        <div>
+          <label>최근 활동</label>
+          <pre id="history-output"></pre>
+        </div>
+      </div>
+
+
+
+      <p class="guest-only"><a href="/">통합 로그인으로 이동</a></p>
+    </section>
+
+    <section id="tab-dashboard" class="tab-content active">
+      <div class="section-heading with-actions">
+        <div>
+          <h2>제어 서비스 상태</h2>
+          <p>제어 API 응답과 설정 정보입니다. 모델 추론·SSH·플랫폼 접속 성공을 의미하지 않습니다.</p>
+        </div>
+        <button class="ghost-button" id="refresh-status" type="button">상태 새로고침</button>
+      </div>
+
+      <div class="status-grid">
+        <div class="metric">
+          <span>제어 API</span>
+          <strong id="status-agent">확인 중</strong>
+        </div>
+        <div class="metric">
+          <span>설정된 모델</span>
+          <strong id="status-model">-</strong>
+        </div>
+        <div class="metric">
+          <span>지원 실행 모드</span>
+          <strong id="status-runner">-</strong>
+        </div>
+        <div class="metric">
+          <span>쉘 설정</span>
+          <strong id="status-shell">확인 중</strong>
+        </div>
+      </div>
+      <p id="status-feedback" class="connection-feedback" role="status" aria-live="polite">상태를 조회하고 있습니다.</p>
+      <div class="connection-targets" aria-label="연결 대상별 시작하기">
+        <article>
+          <span class="connection-kind">일반 서버 · SSH</span>
+          <h3>서버 로그 수집</h3>
+          <p>인벤토리 등록 → SSH 확인 → journald 수집 → 로그 진단</p>
+          <a class="ghost-button" href="/nodes">서버 목록으로 이동 ↗</a>
+        </article>
+        <article>
+          <span class="connection-kind">컨테이너 플랫폼</span>
+          <h3>Kubernetes</h3>
+          <p>연결 설정과 컨텍스트를 확인하고 클러스터 상태를 조회합니다.</p>
+          <button class="ghost-button" type="button" data-open-tab="k8s">Kubernetes 연결 확인</button>
+        </article>
+        <article>
+          <span class="connection-kind">클라우드 플랫폼</span>
+          <h3>OpenStack</h3>
+          <p>인증 설정을 확인하고 프로젝트·서버 정보를 조회합니다.</p>
+          <button class="ghost-button" type="button" data-open-tab="openstack">OpenStack 연결 확인</button>
+        </article>
+      </div>
+      <p class="help-text connection-note">대상별 연결은 각 화면에서 확인합니다. 조치 실행은 별도의 권한·정책 검사를 거칩니다.</p>
+      <details class="diagnostic-details"><summary>기술 상세 · 원시 응답</summary>
+      <pre id="status-raw"></pre>
+      </details>
+    </section>
+
+
+
+    <section id="tab-planner" class="tab-content">
+      <div class="section-heading">
+        <div>
+          <h2>요청 계획</h2>
+          <p>자연어 요청에서 대상, 실행 모드, 검증 옵션을 자동으로 감지합니다.</p>
+        </div>
+      </div>
+
+      <form id="intent-form">
+        <label for="intent-prompt">요청</label>
+        <textarea name="prompt" id="intent-prompt" rows="7" placeholder="예: Rocky에 nginx 역할을 만들고 8080 포트로 문법 검사를 실행해줘."></textarea>
+
+        <label for="intent-inventory">인벤토리</label>
+        <input type="text" name="inventory" id="intent-inventory" placeholder="node1,node2 또는 /work/inventory.ini" />
+
+        <div class="inventory-picker">
+          <label for="intent-inventory-select">등록 인벤토리</label>
+          <select id="intent-inventory-select" data-inventory-select data-inventory-target="intent-inventory">
+            <option value="">등록 인벤토리 선택</option>
+          </select>
+          <button class="ghost-button" type="button" data-inventory-apply="intent-inventory-select">불러오기</button>
+        </div>
+
+        <button type="submit">옵션 감지</button>
+      </form>
+      <pre id="intent-output"></pre>
+      <a href="/main">계획 확인 후 자동화 생성으로 이동</a>
+    </section>
+
+    <section id="tab-aiops" class="tab-content">
+      <div class="section-heading with-actions">
+        <div>
+          <h2>장애 센터</h2>
+          <p>외부 장애 API의 이벤트를 조회하고 장애 ID 또는 오류 유형 기준으로 분석합니다.</p>
+        </div>
+        <div class="action-row compact">
+          <button class="ghost-button" id="aiops-refresh" type="button">장애 API 상태</button>
+          <button class="ghost-button" id="aiops-load-incidents" type="button">장애 목록</button>
+        </div>
+      </div>
+
+      <div class="status-grid">
+        <div class="metric">
+          <span>장애 API</span>
+          <strong id="aiops-incident-status">알 수 없음</strong>
+        </div>
+        <div class="metric">
+          <span>분석 API</span>
+          <strong id="aiops-analyzer-status">알 수 없음</strong>
+        </div>
+        <div class="metric">
+          <span>대시보드</span>
+          <strong id="aiops-dashboard-url">-</strong>
+        </div>
+        <div class="metric">
+          <span>랩 경로</span>
+          <strong id="aiops-lab-path">-</strong>
+        </div>
+      </div>
+
+      <details class="diagnostic-details"><summary>진단 상세 · 원시 응답</summary>
+      <pre id="aiops-status-raw"></pre>
+      </details>
+
+      <form id="aiops-analyze-form" class="form-grid">
+        <div class="form-row">
+          <label for="aiops-incident-id">장애 ID</label>
+          <input type="text" name="incident_id" id="aiops-incident-id" placeholder="장애 ID" />
+        </div>
+
+        <div class="form-row">
+          <label for="aiops-error-family">오류 유형</label>
+          <input type="text" name="error_family" id="aiops-error-family" placeholder="CrashLoopBackOff, OOMKilled, ImagePullBackOff" />
+        </div>
+
+        <div class="form-row">
+          <label for="aiops-namespace">네임스페이스</label>
+          <input type="text" name="namespace" id="aiops-namespace" placeholder="default" />
+        </div>
+
+        <div class="form-row">
+          <label for="aiops-pod">Pod</label>
+          <input type="text" name="pod" id="aiops-pod" placeholder="Pod 이름" />
+        </div>
+
+        <div class="form-field full">
+          <label for="aiops-message">메시지</label>
+          <textarea name="message" id="aiops-message" rows="5" placeholder="수동 장애 메시지"></textarea>
+        </div>
+
+        <button type="submit">이벤트 분석</button>
+      </form>
+
+      <div class="output-grid">
+        <div>
+          <label>장애 목록</label>
+          <pre id="aiops-incidents"></pre>
+        </div>
+        <div>
+          <label>이벤트 분석 결과</label>
+          <pre id="aiops-analysis"></pre>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-k8s" class="tab-content">
+      <div class="section-heading with-actions">
+        <div>
+          <h2>K8s 라이브 진단</h2>
+          <p>등록된 kubeconfig/context로 읽기 전용 kubectl 스냅샷을 수집해 클러스터 상태를 진단합니다.</p>
+        </div>
+        <div class="action-row compact">
+          <button class="ghost-button" id="k8s-refresh" type="button">kubectl 상태</button>
+          <button class="ghost-button" id="k8s-load-clusters" type="button">클러스터 목록</button>
+        </div>
+      </div>
+
+      <div class="status-grid">
+        <div class="metric">
+          <span>kubectl</span>
+          <strong id="k8s-kubectl-status">확인 중</strong>
+        </div>
+        <div class="metric wide-metric">
+          <span>kubectl 경로</span>
+          <strong id="k8s-kubectl-path">-</strong>
+        </div>
+      </div>
+      <details class="diagnostic-details"><summary>진단 상세 · 원시 응답</summary>
+      <pre id="k8s-status-raw"></pre>
+      </details>
+
+      <div class="split-layout">
+        <form id="k8s-cluster-form" class="form-panel">
+          <h3>클러스터 등록</h3>
+          <div class="form-row">
+            <label for="k8s-cluster-name">이름</label>
+            <input type="text" name="name" id="k8s-cluster-name" placeholder="prod-cluster" />
+          </div>
+          <div class="form-field">
+            <label for="k8s-kubeconfig">kubeconfig</label>
+            <input type="text" name="kubeconfig" id="k8s-kubeconfig" placeholder="/work/kubeconfigs/prod.yaml" />
+            <p class="help-text">붙여넣기 또는 업로드 시 WORK_DIR/kubeconfigs 아래에 저장합니다. 직접 경로는 WORK_DIR 또는 /app 아래만 허용됩니다.</p>
+            <input type="file" name="kubeconfig_upload" id="k8s-kubeconfig-upload" accept=".yaml,.yml,.conf,.config" />
+            <textarea name="kubeconfig_content" id="k8s-kubeconfig-content" rows="7" spellcheck="false" placeholder="apiVersion: v1&#10;clusters: ..."></textarea>
+          </div>
+          <div class="form-row">
+            <label for="k8s-context">context</label>
+            <input type="text" name="context" id="k8s-context" placeholder="prod-admin" />
+          </div>
+          <div class="form-row">
+            <label for="k8s-namespace">네임스페이스</label>
+            <input type="text" name="namespace" id="k8s-namespace" placeholder="비우면 전체" />
+          </div>
+          <div class="form-field">
+            <label for="k8s-labels">라벨</label>
+            <input type="text" name="labels" id="k8s-labels" placeholder="prod, critical" />
+          </div>
+          <div class="form-field">
+            <label for="k8s-notes">메모</label>
+            <textarea name="notes" id="k8s-notes" rows="3" placeholder="클러스터 운영 메모"></textarea>
+          </div>
+          <button type="submit">등록/수정</button>
+        </form>
+
+        <form id="k8s-analysis-form" class="form-panel">
+          <h3>라이브 상태 진단</h3>
+          <div class="form-row">
+            <label for="k8s-analysis-cluster">클러스터</label>
+            <select name="cluster_name" id="k8s-analysis-cluster">
+              <option value="">클러스터 선택</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="k8s-analysis-prompt">진단 요청</label>
+            <textarea name="prompt" id="k8s-analysis-prompt" rows="7" placeholder="노드, Pod, 이벤트를 진단해서 위험도와 조치안을 정리해줘."></textarea>
+          </div>
+          <label class="inline-check">
+            <input type="checkbox" name="include_snapshot" id="k8s-include-snapshot" checked />
+            <span>수집 스냅샷 포함</span>
+          </label>
+          <button type="submit">진단</button>
+        </form>
+      </div>
+
+      <div class="output-grid">
+        <div>
+          <label>클러스터 목록</label>
+          <pre id="k8s-clusters"></pre>
+        </div>
+        <div>
+          <label>라이브 진단 결과</label>
+          <pre id="k8s-analysis"></pre>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-openstack" class="tab-content">
+      <div class="section-heading with-actions">
+        <div>
+          <h2>OpenStack 접근</h2>
+          <p>clouds.yml 프로파일을 등록해 OpenStack 자동화와 접근 확인에 사용할 설정을 관리합니다.</p>
+        </div>
+        <div class="action-row compact">
+          <button class="ghost-button" id="openstack-refresh" type="button">CLI 상태</button>
+          <button class="ghost-button" id="openstack-load-clouds" type="button">프로파일 목록</button>
+        </div>
+      </div>
+
+      <div class="status-grid">
+        <div class="metric">
+          <span>openstack CLI</span>
+          <strong id="openstack-cli-status">확인 중</strong>
+        </div>
+        <div class="metric wide-metric">
+          <span>CLI 경로</span>
+          <strong id="openstack-cli-path">-</strong>
+        </div>
+      </div>
+      <details class="diagnostic-details"><summary>진단 상세 · 원시 응답</summary>
+      <pre id="openstack-status-raw"></pre>
+      </details>
+
+      <div class="split-layout">
+        <form id="openstack-cloud-form" class="form-panel">
+          <h3>clouds.yml 등록</h3>
+          <div class="form-row">
+            <label for="openstack-profile-name">이름</label>
+            <input type="text" name="name" id="openstack-profile-name" placeholder="prod-openstack" />
+          </div>
+          <div class="form-field">
+            <label for="openstack-clouds-file">clouds.yml</label>
+            <input type="text" name="clouds_file" id="openstack-clouds-file" placeholder="/work/openstack/prod-clouds.yml" />
+            <p class="help-text">붙여넣기 또는 업로드 시 WORK_DIR/openstack 아래에 저장합니다. 직접 경로는 WORK_DIR 또는 /app 아래만 허용됩니다.</p>
+            <input type="file" name="clouds_upload" id="openstack-clouds-upload" accept=".yaml,.yml" />
+            <textarea name="clouds_content" id="openstack-clouds-content" rows="8" spellcheck="false" placeholder="clouds:&#10;  prod:&#10;    auth: ..."></textarea>
+          </div>
+          <div class="form-row">
+            <label for="openstack-cloud">cloud</label>
+            <input type="text" name="cloud" id="openstack-cloud" placeholder="prod" />
+          </div>
+          <div class="form-row">
+            <label for="openstack-region">region</label>
+            <input type="text" name="region" id="openstack-region" placeholder="RegionOne" />
+          </div>
+          <div class="form-row">
+            <label for="openstack-interface">interface</label>
+            <input type="text" name="interface" id="openstack-interface" placeholder="public" />
+          </div>
+          <div class="form-field">
+            <label for="openstack-labels">라벨</label>
+            <input type="text" name="labels" id="openstack-labels" placeholder="prod, openstack" />
+          </div>
+          <div class="form-field">
+            <label for="openstack-notes">메모</label>
+            <textarea name="notes" id="openstack-notes" rows="3" placeholder="운영 메모"></textarea>
+          </div>
+          <button type="submit">등록/수정</button>
+        </form>
+
+        <form id="openstack-delete-form" class="form-panel">
+          <h3>프로파일 삭제</h3>
+          <div class="form-row">
+            <label for="openstack-delete-name">이름</label>
+            <input type="text" name="name" id="openstack-delete-name" placeholder="prod-openstack" />
+          </div>
+          <button type="submit">삭제</button>
+        </form>
+      </div>
+
+      <div class="output-grid">
+        <div>
+          <label>프로파일 목록</label>
+          <pre id="openstack-clouds"></pre>
+        </div>
+        <div>
+          <label>처리 결과</label>
+          <pre id="openstack-result"></pre>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-logops" class="tab-content">
+      <div class="section-heading with-actions">
+        <div>
+          <h2>외부 LogOps 연동</h2>
+          <p>별도 ai-llm-ops 서비스용 도구입니다. 일반 서버 등록·SSH 로그 수집은 <a href="/nodes">서버 목록</a>을 사용하세요.</p>
+        </div>
+        <div class="action-row compact">
+          <button class="ghost-button" id="logops-refresh" type="button">LogOps 상태</button>
+          <button class="ghost-button" id="logops-load-servers" type="button">서버 목록</button>
+          <button class="ghost-button" id="logops-load-jobs" type="button">작업 목록</button>
+        </div>
+      </div>
+
+      <div class="status-grid">
+        <div class="metric">
+          <span>LogOps API</span>
+          <strong id="logops-api-status">확인 중</strong>
+        </div>
+        <div class="metric wide-metric">
+          <span>Base URL</span>
+          <strong id="logops-base-url">-</strong>
+        </div>
+      </div>
+      <details class="diagnostic-details"><summary>진단 상세 · 원시 응답</summary>
+      <pre id="logops-status-raw"></pre>
+      </details>
+
+      <div class="split-layout">
+        <form id="logops-server-form" class="form-panel">
+          <h3>서버 등록</h3>
+          <div class="form-row">
+            <label for="logops-server-name">이름</label>
+            <input type="text" name="name" id="logops-server-name" placeholder="web01" />
+          </div>
+          <div class="form-row">
+            <label for="logops-server-host">호스트</label>
+            <input type="text" name="host" id="logops-server-host" placeholder="10.10.10.11 또는 web01.example.com" />
+          </div>
+          <div class="form-row">
+            <label for="logops-server-port">SSH 포트</label>
+            <input type="number" name="port" id="logops-server-port" value="22" min="1" max="65535" />
+          </div>
+          <div class="form-row">
+            <label for="logops-server-user">사용자</label>
+            <input type="text" name="username" id="logops-server-user" placeholder="rocky" />
+          </div>
+          <div class="form-row">
+            <label for="logops-server-inventory">인벤토리</label>
+            <input type="text" name="inventory" id="logops-server-inventory" value="lab" />
+          </div>
+          <div class="form-row">
+            <label for="logops-server-group">기본 그룹</label>
+            <input type="text" name="group_name" id="logops-server-group" value="web" />
+          </div>
+          <div class="form-field">
+            <label for="logops-server-tags">태그</label>
+            <input type="text" name="tags" id="logops-server-tags" placeholder="prod, nginx, rocky" />
+          </div>
+          <div class="form-field">
+            <label for="logops-server-notes">메모</label>
+            <textarea name="notes" id="logops-server-notes" rows="3" placeholder="운영 메모"></textarea>
+          </div>
+          <button type="submit">등록/수정</button>
+        </form>
+
+        <form id="logops-server-analysis-form" class="form-panel">
+          <h3>서버 상태 분석</h3>
+          <div class="form-row">
+            <label for="logops-analysis-title">제목</label>
+            <input type="text" name="title" id="logops-analysis-title" value="등록 서버 상태 분석" />
+          </div>
+          <div class="form-row">
+            <label for="logops-analysis-inventory">인벤토리</label>
+            <input type="text" name="inventory" id="logops-analysis-inventory" value="lab" />
+          </div>
+          <div class="form-row">
+            <label for="logops-analysis-group">분석 그룹</label>
+            <input type="text" name="group_name" id="logops-analysis-group" value="kiki_registered" />
+          </div>
+          <div class="form-field">
+            <label for="logops-analysis-servers">대상 서버</label>
+            <textarea name="server_names" id="logops-analysis-servers" rows="3" placeholder="비우면 해당 인벤토리의 등록 서버 전체"></textarea>
+          </div>
+          <div class="form-field">
+            <label for="logops-analysis-prompt">분석 요청</label>
+            <textarea name="prompt" id="logops-analysis-prompt" rows="5" placeholder="systemd-journald 기반으로 장애 징후와 위험도를 분석해줘."></textarea>
+          </div>
+          <div class="form-field">
+            <label for="logops-analysis-constraints">제약 조건</label>
+            <textarea name="constraints" id="logops-analysis-constraints" rows="3" placeholder="한 줄에 하나씩 입력"></textarea>
+          </div>
+          <div class="option-row">
+            <label class="inline-check">
+              <input type="checkbox" name="sync_inventory" id="logops-analysis-sync" checked />
+              <span>LogOps 인벤토리 자동 동기화</span>
+            </label>
+          </div>
+          <div class="action-row">
+            <button type="submit">상태 분석 작업 생성</button>
+            <button class="ghost-button" id="logops-sync-servers" type="button">인벤토리 동기화</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="output-grid">
+        <div>
+          <label>등록 서버</label>
+          <pre id="logops-servers"></pre>
+        </div>
+        <div>
+          <label>서버 분석/동기화 결과</label>
+          <pre id="logops-server-result"></pre>
+        </div>
+      </div>
+
+      <div class="workflow-links"><a href="/main">자동화 생성</a><a href="/jobs">작업 검증 · 승인 · 실행</a><a href="/rag">로그 분석 · RAG</a></div>
+
+      <div class="output-grid">
+        <div>
+          <label>작업 목록</label>
+          <pre id="logops-jobs"></pre>
+        </div>
+        <div>
+          <label>작업 결과</label>
+          <pre id="logops-result"></pre>
+        </div>
+      </div>
+    </section>
+
+
+
+
+  </main>
+
+  <script>
+    const tabButtons = document.querySelectorAll(".tab-button");
+    const tabContents = document.querySelectorAll(".tab-content");
+    const statusAgent = document.getElementById("status-agent");
+    const statusModel = document.getElementById("status-model");
+    const statusRunner = document.getElementById("status-runner");
+    const statusShell = document.getElementById("status-shell");
+    const statusRaw = document.getElementById("status-raw");
+    const aiopsIncidentStatus = document.getElementById("aiops-incident-status");
+    const aiopsAnalyzerStatus = document.getElementById("aiops-analyzer-status");
+    const aiopsDashboardUrl = document.getElementById("aiops-dashboard-url");
+    const aiopsLabPath = document.getElementById("aiops-lab-path");
+    const aiopsStatusRaw = document.getElementById("aiops-status-raw");
+    const aiopsIncidents = document.getElementById("aiops-incidents");
+    const aiopsAnalysis = document.getElementById("aiops-analysis");
+    const k8sKubectlStatus = document.getElementById("k8s-kubectl-status");
+    const k8sKubectlPath = document.getElementById("k8s-kubectl-path");
+    const k8sStatusRaw = document.getElementById("k8s-status-raw");
+    const k8sClusters = document.getElementById("k8s-clusters");
+    const k8sAnalysis = document.getElementById("k8s-analysis");
+    const k8sAnalysisCluster = document.getElementById("k8s-analysis-cluster");
+    const openstackCliStatus = document.getElementById("openstack-cli-status");
+    const openstackCliPath = document.getElementById("openstack-cli-path");
+    const openstackStatusRaw = document.getElementById("openstack-status-raw");
+    const openstackClouds = document.getElementById("openstack-clouds");
+    const openstackResult = document.getElementById("openstack-result");
+    const logopsApiStatus = document.getElementById("logops-api-status");
+    const logopsBaseUrl = document.getElementById("logops-base-url");
+    const logopsStatusRaw = document.getElementById("logops-status-raw");
+    const logopsServers = document.getElementById("logops-servers");
+    const logopsServerResult = document.getElementById("logops-server-result");
+    const logopsJobs = document.getElementById("logops-jobs");
+    const logopsResult = document.getElementById("logops-result");
+    const authStatus = document.getElementById("auth-status");
+    const authLogout = document.getElementById("auth-logout");
+    const accountStatus = document.getElementById("account-status");
+    const accountUsername = document.getElementById("account-username");
+    const historySummary = document.getElementById("history-summary");
+    const historyOutput = document.getElementById("history-output");
+    const guestOnlyBlocks = document.querySelectorAll(".guest-only");
+    const authOnlyBlocks = document.querySelectorAll(".auth-only");
+
+    function showTab(name) {
+      const allowed = Array.from(tabButtons).map(button => button.dataset.tab);
+      const selected = allowed.includes(name) ? name : "dashboard";
+      tabButtons.forEach(button => {
+        const active = button.dataset.tab === selected;
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-pressed", String(active));
+        if (active && button.closest("details")) button.closest("details").open = true;
+      });
+      tabContents.forEach(section => {
+        const active = section.id === "tab-" + selected;
+        section.classList.toggle("active", active);
+        section.hidden = !active;
+      });
+      window.history.replaceState(null, "", "#" + selected);
+    }
+
+    function boolFormValue(formData, name) {
+      return formData.get(name) ? "true" : "";
+    }
+
+    function statusText(value) {
+      const labels = {
+        ok: "정상",
+        true: "예",
+        false: "아니요",
+        checking: "확인 중",
+        error: "오류",
+        disabled: "비활성화",
+        unavailable: "사용 불가",
+        unknown: "알 수 없음",
+        running: "실행 중",
+        loading: "불러오는 중",
+        analyzing: "분석 중",
+        detecting: "감지 중",
+        created: "생성됨",
+        syntax: "문법 검사",
+        check: "점검 실행",
+        apply: "실제 적용",
+        auto: "자동",
+        role: "앤서블 플레이북+역할 구성",
+        ansible: "기본 앤서블 플레이북 생성",
+        k8s: "Kubernetes",
+        osp: "OpenStack",
+        heat: "Heat",
+        rhel: "RHEL 계열",
+        debian: "Debian 계열",
+        low: "낮음",
+        medium: "중간",
+        high: "높음",
+        enabled: "활성화"
+      };
+      return labels[value] || value || "-";
+    }
+
+    function errorText(message) {
+      return "오류: " + message;
+    }
+
+    function localizeKey(key) {
+      const labels = {
+        status: "상태",
+        service: "서비스",
+        model: "모델",
+        upstream: "상위 LLM",
+        work_dir: "작업 디렉터리",
+        runner: "실행기",
+        role_generator: "역할 생성기",
+        intent_detector: "의도 감지기",
+        logops: "LogOps",
+        logops_base_url: "LogOps Base URL",
+        k8s_analysis: "K8s 라이브 진단",
+        shell: "쉘",
+        target: "대상",
+        mode: "모드",
+        verify: "검증",
+        inventory: "인벤토리",
+        role_name: "역할 이름",
+        os_family: "OS 계열",
+        variables: "변수",
+        package_name: "패키지 이름",
+        service_name: "서비스 이름",
+        service_port: "서비스 포트",
+        risk_level: "위험도",
+        needs_confirmation: "확인 필요",
+        reasons: "감지 근거",
+        incident_api: "장애 API",
+        analyzer_api: "분석 API",
+        dashboard: "대시보드",
+        configured: "설정",
+        base_url: "Base URL",
+        detail: "상세",
+        api: "API",
+        lab_path: "랩 경로",
+        url: "URL",
+        ok: "정상 여부",
+        items: "목록",
+        result: "결과",
+        command: "명령",
+        playbook_path: "플레이북 경로",
+        returncode: "반환 코드",
+        stdout: "표준 출력",
+        stderr: "표준 오류",
+        id: "ID",
+        job_id: "작업 ID",
+        title: "제목",
+        group_name: "그룹",
+        prompt: "요청",
+        constraints: "제약 조건",
+        summary: "요약",
+        generated_yaml: "생성 YAML",
+        validation_summary: "검증 요약",
+        dryrun_summary: "점검 실행 요약",
+        run_summary: "실제 실행 요약",
+        created_at: "생성 일시",
+        updated_at: "수정 일시",
+        line_count: "라인 수",
+        error_count: "오류 수",
+        warning_count: "경고 수",
+        success_count: "성공 수",
+        recent_lines: "최근 라인",
+        significant_lines: "주요 라인",
+        recap: "정리",
+        context_available: "컨텍스트 여부",
+        servers: "서버",
+        server_count: "서버 수",
+        host: "호스트",
+        port: "포트",
+        username: "사용자",
+        tags: "태그",
+        notes: "메모",
+        inventory_content: "인벤토리 내용",
+        generated_inventory: "생성된 인벤토리",
+        sync_result: "동기화 결과",
+        skipped: "건너뜀",
+        cluster: "클러스터",
+        clusters: "클러스터",
+        kubeconfig: "kubeconfig",
+        context: "context",
+        namespace: "네임스페이스",
+        kubectl: "kubectl",
+        openstack: "OpenStack 접근",
+        clouds_file: "clouds.yml",
+        cloud: "cloud",
+        region: "region",
+        interface: "interface",
+        path: "경로",
+        version: "버전",
+        checks: "점검",
+        heuristics: "휴리스틱",
+        signals: "신호",
+        snapshot: "스냅샷",
+        analysis: "분석",
+        analysis_error: "분석 오류",
+        risk_level: "위험도"
+      };
+      return labels[key] || key;
+    }
+
+    function localizeData(value) {
+      if (Array.isArray(value)) {
+        return value.map(localizeData);
+      }
+      if (value && typeof value === "object") {
+        return Object.fromEntries(
+          Object.entries(value).map(([key, item]) => [localizeKey(key), localizeData(item)])
+        );
+      }
+      if (typeof value === "boolean") {
+        return value ? "예" : "아니요";
+      }
+      if (typeof value === "string") {
+        return statusText(value);
+      }
+      return value;
+    }
+
+    function formatData(value) {
+      return JSON.stringify(localizeData(value), null, 2);
+    }
+
+    function consoleApiUrl(url) {
+      if (!url.startsWith("/api/")) return url;
+      const basePath = window.location.pathname.startsWith("/console") ? "/console" : "";
+      return basePath + url;
+    }
+
+    async function fetchJson(url, options = {}) {
+      try {
+        const method = String(options.method || "GET").toUpperCase();
+        if (!["GET", "HEAD", "OPTIONS"].includes(method)) {
+          const csrfCookie = document.cookie
+            .split("; ")
+            .find(item => item.startsWith("kiki_csrf_token="));
+          if (csrfCookie) {
+            const headers = new Headers(options.headers || {});
+            headers.set(
+              "X-CSRF-Token",
+              decodeURIComponent(csrfCookie.split("=").slice(1).join("=")),
+            );
+            options = { ...options, headers };
+          }
+        }
+        const res = await fetch(consoleApiUrl(url), options);
+        const data = await res.json().catch(() => ({ ok: false, error: "응답 JSON을 해석할 수 없습니다." }));
+        if (!res.ok && data.ok !== false) {
+          return { ok: false, error: res.status + " " + res.statusText };
+        }
+        return data;
+      } catch (error) {
+        return { ok: false, error: String(error) };
+      }
+    }
+
+    function setAuthView(data) {
+      const authenticated = Boolean(data && data.authenticated);
+      const username = authenticated ? (data.username || "unknown") : "-";
+      authStatus.textContent = data && data.development_mode ? "개발 모드 · admin" : (authenticated ? `로그인: ${username}` : "로그인 필요");
+      authLogout.hidden = !authenticated || Boolean(data && data.development_mode);
+      guestOnlyBlocks.forEach(block => { block.hidden = authenticated; });
+      authOnlyBlocks.forEach(block => { block.hidden = !authenticated; });
+      accountStatus.textContent = authenticated ? "로그인됨" : "로그아웃됨";
+      accountUsername.textContent = username;
+      if (!authenticated) {
+        historySummary.textContent = "로그인 후 조회할 수 있습니다.";
+        historyOutput.textContent = "";
+        showTab("account");
+      }
+    }
+
+    function formatHistoryItems(items) {
+      if (!Array.isArray(items) || items.length === 0) {
+        return "아직 기록된 활동이 없습니다.\n생성, 실행, 진단, 등록 작업을 수행하면 여기에 표시됩니다.";
+      }
+      return items.map(item => {
+        return [
+          `[${item.created_at}] (${item.source || "agent"} / ${item.command_type} / ${item.target || "-"})${item.status ? " [" + item.status + "]" : ""}`,
+          item.prompt || "",
+          item.transcript_path ? "transcript: " + item.transcript_path : ""
+        ].filter(Boolean).join("\n  ");
+      }).join("\n\n");
+    }
+
+    async function refreshAuth() {
+      const data = await fetchJson("/api/auth/me");
+      if (!data.ok) {
+        authStatus.textContent = errorText(data.error);
+        accountStatus.textContent = statusText("error");
+        return;
+      }
+      setAuthView(data);
+      if (data.authenticated) {
+        await loadHistory();
+      }
+    }
+
+    async function loadHistory() {
+      historySummary.textContent = statusText("loading");
+      historyOutput.textContent = statusText("loading");
+      const data = await fetchJson("/api/history?limit=20");
+      const activityData = await fetchJson("/platform/activity?limit=20");
+      if (!data.ok && !activityData.ok) {
+        historySummary.textContent = errorText(data.error);
+        historyOutput.textContent = "";
+        return;
+      }
+      const commandItems = data.ok && data.history && data.history.items || [];
+      const activityItems = activityData.ok && activityData.items || [];
+      const items = [
+        ...commandItems.map(item => ({ ...item, source: "agent" })),
+        ...activityItems.map(item => ({
+          created_at: item.created_at,
+          command_type: item.action,
+          target: item.target || item.job_id || item.source,
+          prompt: item.prompt || item.detail || "",
+          source: "web",
+          status: item.status,
+          transcript_path: item.transcript_path || ""
+        }))
+      ].sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
+      if (!items.length) {
+        historySummary.textContent = "아직 기록된 활동이 없습니다.\n생성, 실행, 진단, 등록 작업을 수행하면 요약이 표시됩니다.";
+      } else {
+        historySummary.textContent = [
+          data.ok ? (data.summary || data.summary_error || "") : "",
+          activityData.ok ? (activityData.summary || "") : ""
+        ].filter(Boolean).join("\n\n") || "요약이 없습니다.";
+      }
+      historyOutput.textContent = formatHistoryItems(items);
+    }
+
+    function renderRoleFiles(result) {
+      const header = [
+        "# 역할: " + result.role_name,
+        "# 저장 경로: " + ((result.saved_paths || []).join(", ") || "저장 안 함"),
+        "# 감지 결과: " + JSON.stringify(localizeData(result.intent)),
+        ""
+      ].join("\n");
+      const files = (result.files || []).map(file => {
+        return [
+          "### " + file.path,
+          file.content
+        ].join("\n");
+      });
+      return header + files.join("\n\n");
+    }
+
+    tabButtons.forEach(button => {
+      button.addEventListener("click", () => showTab(button.dataset.tab));
+    });
+    document.querySelectorAll("[data-open-tab]").forEach(button => {
+      button.addEventListener("click", () => {
+        showTab(button.dataset.openTab);
+        Array.from(tabButtons).find(tab => tab.dataset.tab === button.dataset.openTab).focus();
+      });
+    });
+
+
+
+    authLogout.addEventListener("click", async () => {
+      authLogout.disabled = true;
+      const feedback = document.querySelector("[data-auth-feedback]");
+      feedback.textContent = "";
+      try {
+        const result = await fetchJson("/api/auth/logout", { method: "POST" });
+        if (result.ok === false) throw new Error("Logout failed");
+        setAuthView({ authenticated: false });
+        window.location.href = "/";
+      } catch (error) {
+        feedback.textContent = "로그아웃하지 못했습니다. 연결을 확인하고 다시 시도하세요.";
+      } finally {
+        authLogout.disabled = false;
+      }
+    });
+
+    document.getElementById("history-refresh").addEventListener("click", loadHistory);
+
+    async function refreshStatus() {
+      const refresh = document.getElementById("refresh-status");
+      if (refresh.disabled) return;
+      refresh.disabled = true;
+      refresh.textContent = "확인 중…";
+      const feedback = document.getElementById("status-feedback");
+      feedback.textContent = "제어 서비스 상태를 조회하고 있습니다.";
+      feedback.dataset.state = "loading";
+      statusAgent.textContent = statusText("checking");
+      statusModel.textContent = statusRunner.textContent = statusShell.textContent = "확인 중";
+      statusRaw.textContent = "";
+      try {
+        const data = await fetchJson("/api/status", { signal: AbortSignal.timeout(15000) });
+        if (!data.ok || !data.status || typeof data.status !== "object" || Array.isArray(data.status)) {
+          throw new Error(data.error || "상태 응답이 올바르지 않습니다.");
+        }
+        const status = data.status;
+        statusAgent.textContent = statusText(status.status || "unknown");
+        statusModel.textContent = status.model || "미설정";
+        const modes = status.runner && status.runner.ansible;
+        statusRunner.textContent = Array.isArray(modes) ? modes.map(statusText).join(" · ") || "없음" : "확인 불가";
+        statusShell.textContent = statusText(status.runner?.shell ?? "unknown");
+        statusRaw.textContent = formatData(status);
+        feedback.textContent = "마지막 응답: " + new Date().toLocaleTimeString("ko-KR") + " · 외부 연결은 별도 확인이 필요합니다.";
+        feedback.dataset.state = "received";
+      } catch (error) {
+        statusAgent.textContent = "조회 실패";
+        statusModel.textContent = statusRunner.textContent = statusShell.textContent = "확인 불가";
+        statusRaw.textContent = errorText(String(error.message || error));
+        feedback.textContent = "상태를 가져오지 못했습니다. 로그인·서비스 연결을 확인하고 다시 시도하세요.";
+        feedback.dataset.state = "error";
+      } finally {
+        refresh.disabled = false;
+        refresh.textContent = "상태 새로고침";
+      }
+    }
+
+    document.getElementById("refresh-status").addEventListener("click", refreshStatus);
+
+    async function refreshAiopsStatus() {
+      aiopsIncidentStatus.textContent = statusText("checking");
+      aiopsAnalyzerStatus.textContent = statusText("checking");
+      const data = await fetchJson("/api/aiops/status");
+      if (!data.ok) {
+        aiopsIncidentStatus.textContent = statusText("error");
+        aiopsAnalyzerStatus.textContent = statusText("error");
+        aiopsStatusRaw.textContent = errorText(data.error);
+        return;
+      }
+      const status = data.status;
+      aiopsIncidentStatus.textContent = status.incident_api && status.incident_api.ok ? statusText("ok") : statusText("unavailable");
+      aiopsAnalyzerStatus.textContent = status.analyzer_api && status.analyzer_api.ok ? statusText("ok") : statusText("unavailable");
+      aiopsDashboardUrl.textContent = status.dashboard && status.dashboard.url || "-";
+      aiopsLabPath.textContent = status.configured && status.configured.lab_path || "-";
+      aiopsStatusRaw.textContent = formatData(status);
+    }
+
+    async function loadAiopsIncidents() {
+      aiopsIncidents.textContent = statusText("loading");
+      const data = await fetchJson("/api/aiops/incidents?limit=20");
+      aiopsIncidents.textContent = data.ok ? formatData(data.incidents.items || data.incidents) : errorText(data.error);
+    }
+
+    document.getElementById("aiops-refresh").addEventListener("click", refreshAiopsStatus);
+    document.getElementById("aiops-load-incidents").addEventListener("click", loadAiopsIncidents);
+
+    const aiopsAnalyzeForm = document.getElementById("aiops-analyze-form");
+    aiopsAnalyzeForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      aiopsAnalysis.textContent = statusText("analyzing");
+      const data = await fetchJson("/api/aiops/analyze", { method: "POST", body: new FormData(aiopsAnalyzeForm) });
+      aiopsAnalysis.textContent = data.ok ? formatData(data.result) : errorText(data.error);
+    });
+
+    async function refreshK8sStatus() {
+      k8sKubectlStatus.textContent = statusText("checking");
+      const data = await fetchJson("/api/k8s/status");
+      if (!data.ok) {
+        k8sKubectlStatus.textContent = statusText("error");
+        k8sStatusRaw.textContent = errorText(data.error);
+        return;
+      }
+      const status = data.status;
+      k8sKubectlStatus.textContent = status.kubectl && status.kubectl.ok ? statusText("ok") : statusText("unavailable");
+      k8sKubectlPath.textContent = status.kubectl && status.kubectl.path || "-";
+      k8sStatusRaw.textContent = formatData(status);
+    }
+
+    async function loadK8sClusters() {
+      k8sClusters.textContent = statusText("loading");
+      const data = await fetchJson("/api/k8s/clusters");
+      if (!data.ok) {
+        k8sClusters.textContent = errorText(data.error);
+        return;
+      }
+      const items = data.clusters.items || data.clusters || [];
+      k8sClusters.textContent = formatData(items);
+      const previous = k8sAnalysisCluster.value;
+      k8sAnalysisCluster.innerHTML = '<option value="">클러스터 선택</option>';
+      items.forEach(cluster => {
+        const option = document.createElement("option");
+        option.value = cluster.name;
+        option.textContent = `${cluster.name}${cluster.context ? " / " + cluster.context : ""}`;
+        k8sAnalysisCluster.appendChild(option);
+      });
+      if (previous) {
+        k8sAnalysisCluster.value = previous;
+      }
+    }
+
+    document.getElementById("k8s-refresh").addEventListener("click", refreshK8sStatus);
+    document.getElementById("k8s-load-clusters").addEventListener("click", loadK8sClusters);
+
+    const k8sClusterForm = document.getElementById("k8s-cluster-form");
+    k8sClusterForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      k8sAnalysis.textContent = statusText("running");
+      const data = await fetchJson("/api/k8s/clusters", { method: "POST", body: new FormData(k8sClusterForm) });
+      k8sAnalysis.textContent = data.ok ? formatData(data.result) : errorText(data.error);
+      if (data.ok) {
+        await loadK8sClusters();
+        if (data.result.cluster && data.result.cluster.name) {
+          k8sAnalysisCluster.value = data.result.cluster.name;
+        }
+      }
+    });
+
+    const k8sAnalysisForm = document.getElementById("k8s-analysis-form");
+    k8sAnalysisForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      k8sAnalysis.textContent = statusText("analyzing");
+      const data = await fetchJson("/api/k8s/analyze", { method: "POST", body: new FormData(k8sAnalysisForm) });
+      k8sAnalysis.textContent = data.ok ? formatData(data.result) : errorText(data.error);
+    });
+
+    async function refreshOpenStackStatus() {
+      openstackCliStatus.textContent = statusText("checking");
+      const data = await fetchJson("/api/openstack/status");
+      if (!data.ok) {
+        openstackCliStatus.textContent = statusText("error");
+        openstackStatusRaw.textContent = errorText(data.error);
+        return;
+      }
+      const status = data.status;
+      openstackCliStatus.textContent = status.openstack && status.openstack.ok ? statusText("ok") : statusText("unavailable");
+      openstackCliPath.textContent = status.openstack && status.openstack.path || "-";
+      openstackStatusRaw.textContent = formatData(status);
+    }
+
+    async function loadOpenStackClouds() {
+      openstackClouds.textContent = statusText("loading");
+      const data = await fetchJson("/api/openstack/clouds");
+      if (!data.ok) {
+        openstackClouds.textContent = errorText(data.error);
+        return;
+      }
+      openstackClouds.textContent = formatData(data.clouds.items || data.clouds || []);
+    }
+
+    document.getElementById("openstack-refresh").addEventListener("click", refreshOpenStackStatus);
+    document.getElementById("openstack-load-clouds").addEventListener("click", loadOpenStackClouds);
+
+    const openstackCloudForm = document.getElementById("openstack-cloud-form");
+    openstackCloudForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      openstackResult.textContent = statusText("running");
+      const data = await fetchJson("/api/openstack/clouds", { method: "POST", body: new FormData(openstackCloudForm) });
+      openstackResult.textContent = data.ok ? formatData(data.result) : errorText(data.error);
+      if (data.ok) {
+        await loadOpenStackClouds();
+      }
+    });
+
+    const openstackDeleteForm = document.getElementById("openstack-delete-form");
+    openstackDeleteForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      openstackResult.textContent = statusText("running");
+      const data = await fetchJson("/api/openstack/clouds/delete", { method: "POST", body: new FormData(openstackDeleteForm) });
+      openstackResult.textContent = data.ok ? formatData(data.result) : errorText(data.error);
+      if (data.ok) {
+        await loadOpenStackClouds();
+      }
+    });
+
+    async function refreshLogopsStatus() {
+      logopsApiStatus.textContent = statusText("checking");
+      const data = await fetchJson("/api/logops/status");
+      if (!data.ok) {
+        logopsApiStatus.textContent = statusText("error");
+        logopsStatusRaw.textContent = errorText(data.error);
+        return;
+      }
+      const status = data.status;
+      logopsApiStatus.textContent = status.api && status.api.ok ? statusText("ok") : statusText("unavailable");
+      logopsBaseUrl.textContent = status.configured && status.configured.base_url || "-";
+      logopsStatusRaw.textContent = formatData(status);
+    }
+
+    async function loadLogopsJobs() {
+      logopsJobs.textContent = statusText("loading");
+      const data = await fetchJson("/api/logops/jobs");
+      logopsJobs.textContent = data.ok ? formatData(data.jobs.items || data.jobs) : errorText(data.error);
+    }
+
+    document.getElementById("logops-refresh").addEventListener("click", refreshLogopsStatus);
+    document.getElementById("logops-load-servers").addEventListener("click", loadLogopsServers);
+    document.getElementById("logops-load-jobs").addEventListener("click", loadLogopsJobs);
+
+    async function loadGeneratedInventories() {
+      const data = await fetchJson("/api/inventories/generated");
+      const items = data.ok ? (data.inventories.items || data.inventories || []) : [];
+      document.querySelectorAll("[data-inventory-select]").forEach(select => {
+        const previous = select.value;
+        select.innerHTML = '<option value="">등록 인벤토리 선택</option>';
+        items.forEach(item => {
+          const option = document.createElement("option");
+          option.value = JSON.stringify({
+            inventory: item.inventory,
+            group_name: item.group_name,
+            server_names: []
+          });
+          option.textContent = `${item.name} (${item.server_count}대${item.exists ? "" : ", 생성 필요"})`;
+          option.dataset.path = item.path || "";
+          select.appendChild(option);
+        });
+        if (previous) {
+          select.value = previous;
+        }
+      });
+    }
+
+    async function applyGeneratedInventory(selectId) {
+      const select = document.getElementById(selectId);
+      if (!select || !select.value) {
+        return;
+      }
+      const target = document.getElementById(select.dataset.inventoryTarget);
+      const payload = JSON.parse(select.value);
+      const body = new FormData();
+      body.set("inventory", payload.inventory || "lab");
+      body.set("group_name", payload.group_name || "kiki_registered");
+      body.set("server_names", (payload.server_names || []).join("\n"));
+      const data = await fetchJson("/api/inventories/generated", { method: "POST", body });
+      if (!data.ok) {
+        if (logopsServerResult) {
+          logopsServerResult.textContent = errorText(data.error);
+        }
+        return;
+      }
+      if (target) {
+        target.value = data.result.path;
+      }
+      if (logopsServerResult) {
+        logopsServerResult.textContent = formatData(data.result);
+      }
+      loadGeneratedInventories();
+    }
+
+    document.querySelectorAll("[data-inventory-apply]").forEach(button => {
+      button.addEventListener("click", () => applyGeneratedInventory(button.dataset.inventoryApply));
+    });
+
+    async function loadLogopsServers() {
+      logopsServers.textContent = statusText("loading");
+      const inventory = document.getElementById("logops-analysis-inventory").value.trim();
+      const url = inventory ? "/api/logops/servers?inventory=" + encodeURIComponent(inventory) : "/api/logops/servers";
+      const data = await fetchJson(url);
+      logopsServers.textContent = data.ok ? formatData(data.servers.items || data.servers) : errorText(data.error);
+    }
+
+    const logopsServerForm = document.getElementById("logops-server-form");
+    logopsServerForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      logopsServerResult.textContent = statusText("running");
+      const data = await fetchJson("/api/logops/servers", { method: "POST", body: new FormData(logopsServerForm) });
+      logopsServerResult.textContent = data.ok ? formatData(data.result) : errorText(data.error);
+      if (data.ok) {
+        const server = data.result.server;
+        if (server && server.inventory) {
+          document.getElementById("logops-analysis-inventory").value = server.inventory;
+        }
+        loadLogopsServers();
+        loadGeneratedInventories();
+      }
+    });
+
+    const logopsServerAnalysisForm = document.getElementById("logops-server-analysis-form");
+    document.getElementById("logops-sync-servers").addEventListener("click", async () => {
+      logopsServerResult.textContent = statusText("running");
+      const data = await fetchJson("/api/logops/servers/sync", { method: "POST", body: new FormData(logopsServerAnalysisForm) });
+      logopsServerResult.textContent = data.ok ? formatData(data.result) : errorText(data.error);
+      if (data.ok) {
+        loadGeneratedInventories();
+      }
+    });
+
+    logopsServerAnalysisForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      logopsServerResult.textContent = statusText("running");
+      const data = await fetchJson("/api/logops/servers/analyze", { method: "POST", body: new FormData(logopsServerAnalysisForm) });
+      logopsServerResult.textContent = data.ok ? formatData(data.result) : errorText(data.error);
+      if (data.ok) {
+        const job = data.result.job || {};
+        const id = job.job_id || job.id || job.job && job.job.id;
+        if (id) {
+          logopsResult.textContent = "생성된 작업: " + id + " — 작업 화면에서 확인하세요.";
+        }
+        loadLogopsJobs();
+        loadGeneratedInventories();
+      }
+    });
+
+
+
+
+
+    const intentForm = document.getElementById("intent-form");
+    const intentOutput = document.getElementById("intent-output");
+
+    intentForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      intentOutput.textContent = statusText("detecting");
+      const formData = new FormData(intentForm);
+      const data = await fetchJson("/api/intent", { method: "POST", body: formData });
+      if (!data.ok) {
+        intentOutput.textContent = errorText(data.error);
+        return;
+      }
+      const intent = data.intent;
+      intentOutput.textContent = formatData(intent);
+      // 생성과 실행은 상단 자동화 및 작업 화면을 사용합니다.
+    });
+
+
+
+    showTab(window.location.hash.slice(1));
+    window.addEventListener("hashchange", () => showTab(window.location.hash.slice(1)));
+    refreshAuth();
+    refreshStatus();
+    refreshAiopsStatus();
+    refreshK8sStatus();
+    loadK8sClusters();
+    refreshOpenStackStatus();
+    loadOpenStackClouds();
+    refreshLogopsStatus();
+    loadLogopsServers();
+    loadGeneratedInventories();
+  </script>
+</body>
+</html>

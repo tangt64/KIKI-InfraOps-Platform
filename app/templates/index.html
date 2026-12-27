@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+{% block title %}자동화 | {{ app_name }}{% endblock %}
+{% block main_class %}two-column{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="/static/automation.css?v=5">
+<section class="panel wide automation">
+  <p class="eyebrow">Automation Request</p>
+  <h1>자동화 요청</h1>
+  <form id="job-form" class="stack-form">
+    <label>
+      작업 이름
+      <input type="text" name="title" placeholder="예: nginx 배포" required />
+    </label>
+
+    <div class="form-grid">
+      <label>
+        Inventory
+        <select name="inventory">
+          {% for inv in inventories %}
+          <option value="{{ inv }}" {% if inv == default_inventory %}selected{% endif %}>{{ inv }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        대상 그룹
+        <input type="text" name="group_name" placeholder="예: web" required />
+      </label>
+    </div>
+
+    <label>요청 방식
+      <select id="automation-method">
+        <option value="ai">AI 요청</option>
+        <option value="builder">모듈 빌더</option>
+      </select>
+    </label>
+    <fieldset id="automation-ai" class="stack-form automation-method">
+      <label>
+      생성 방식
+      <select name="output_mode">
+        <option value="auto" selected>자동 선택</option>
+        <option value="playbook">단일 Playbook</option>
+        <option value="role">Roles 구조</option>
+      </select>
+    </label>
+
+    <div class="execution-sequence"><div class="sequence-step"><b>1</b> Playbook · 대상 그룹</div><div class="sequence-step"><b>2</b> Roles · tasks / handlers / vars</div><div class="sequence-step"><b>3</b> Plugins · 모듈 및 연결</div><div class="sequence-step"><b>4</b> 검증 → Dry-run → 승인 → 실행</div></div><label>
+      요구사항
+      <textarea name="prompt" rows="8" placeholder="예: web 그룹에 nginx를 설치하고 서비스를 enable/start 해줘" required></textarea>
+    </label>
+
+    <label>
+      제약사항
+      <textarea name="constraints" rows="4" placeholder="예: shell 사용 금지&#10;idempotent 하게 작성"></textarea>
+    </label>
+
+    <div class="button-row left-align">
+      <button type="submit">생성 시작</button>
+      <a class="button secondary" href="/rag">RAG 콘솔</a>
+    </div>
+    </fieldset>
+    <div id="visual-builder" hidden>
+      <div class="stack-form">
+        <label for="builder-ai-request">AI 조립 요청</label>
+        <div id="conversation" role="log" aria-label="조립 대화"></div>
+        <textarea id="builder-ai-request" rows="2" maxlength="2000" placeholder="예: 시스템 정보를 수집하고 운영체제 계열별로 그룹화"></textarea>
+        <div class="button-row left-align">
+          <button type="button" id="builder-ai-start">AI 자동 조립</button>
+          <button type="button" id="builder-undo" disabled>실행 취소</button>
+          <button type="button" id="builder-redo" disabled>다시 실행</button>
+          <button type="button" id="builder-save">버전 저장</button>
+          <span class="muted">새 요청은 초안을 교체합니다. 편집 예시: 두 번째 항목 삭제, 1번 작업 복제, 마지막에 ping 추가</span>
+        </div>
+      </div>
+      <details id="builder-versions"><summary>저장한 버전과 대화 · Git 프로젝트</summary>
+        <p class="muted">저장 시 조립 목록과 최근 대화 60줄을 보관합니다. 개발 모드는 같은 계정을 공유하므로 비밀값을 입력하지 마세요.</p>
+        <div id="git-sync" hidden>
+          <label>서버 등록 프로젝트<select id="git-source"></select></label>
+          <button type="button" id="git-preview">최신 커밋 미리보기</button>
+          <button type="button" id="git-save" disabled>검토한 버전 등록</button>
+          <p class="muted" id="git-status" aria-live="polite"></p>
+          <pre id="git-output" aria-live="polite"></pre>
+        </div>
+        <label><input type="checkbox" id="builder-git-only"> Git 프로젝트만 보기</label>
+        <select id="builder-revisions" aria-label="저장한 버전"></select>
+        <p id="builder-git-info" class="muted" style="overflow-wrap:anywhere"></p>
+        <button type="button" id="builder-load">선택한 버전 열기</button>
+        <details id="version-diff">
+          <summary>저장 버전 비교</summary>
+          <label>비교 기준<select id="diff-base"></select></label>
+          <button type="button" id="diff-run">선택한 버전과 비교</button>
+          <p class="muted">현재 모듈 문서로 다시 생성한 파일입니다. 기준에서 삭제된 줄은 −, 추가된 줄은 +로 표시합니다.</p>
+          <pre id="diff-result" aria-live="polite" style="max-height:420px;overflow:auto"></pre>
+        </details>
+      </details>
+      <p id="builder-status" role="status"></p>
+      <div id="builder-ai-cursor" class="builder-ai-cursor" aria-hidden="true" hidden>➤ AI</div>
+      <div class="builder-grid">
+        <div>
+          <h3>모듈 라이브러리</h3>
+          <label>라이브러리 범위
+            <select id="builder-library">
+              <option value="presets">기본 블록</option>
+              <option value="installed">러너 설치 모듈</option>
+              <option value="galaxy">Galaxy 공개 컬렉션</option>
+            </select>
+          </label>
+          <label id="builder-local-search">모듈 검색 <input type="search" id="builder-search" placeholder="모듈 이름 또는 기능" /></label>
+          <p id="builder-catalog-status" role="status"></p>
+          <section id="builder-module-doc" aria-label="모듈 설명과 옵션" hidden></section>
+          <div id="builder-palette"></div>
+          <div id="builder-galaxy" hidden>
+            <label>Galaxy 컬렉션 검색 <input type="search" id="builder-galaxy-query" maxlength="100" placeholder="예: ansible.posix" /></label>
+            <button type="button" id="builder-galaxy-search">Galaxy 검색</button>
+            <p id="builder-galaxy-status" role="status"></p>
+            <div id="builder-galaxy-results"></div>
+            <div id="builder-galaxy-modules" hidden>
+              <label>컬렉션 내 모듈 검색 <input type="search" id="builder-galaxy-filter" /></label>
+              <div id="builder-galaxy-options"></div>
+              <div id="builder-galaxy-list"></div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <h3>조립 순서</h3>
+          <p class="muted">모듈을 선택하거나 끌어 놓으세요. 같은 Role의 블록은 연속으로 배치하세요.</p>
+          <div id="builder-blocks" class="builder-drop" aria-label="모듈 조립 순서"></div>
+          <div class="button-row left-align"><button type="button" id="builder-create">YAML 생성</button></div>
+
+          <a id="builder-job" hidden>작업 상세 보기 →</a>
+          </div>
+        <section id="builder-ai-preview">
+          <details id="builder-comparison" hidden><summary>변경 전 YAML 보기</summary><pre id="builder-before"></pre></details>
+            <h3>YAML 미리보기</h3>
+            <pre id="builder-ai-yaml" aria-label="AI 조립 YAML 초안">모듈을 추가하면 초안이 표시됩니다.</pre>
+        </section>
+      </div>
+    </div>
+  </form>
+</section>
+
+<details class="panel wide" id="flow-panel">
+  <summary>워크플로우 · 템플릿 연결</summary>
+  <p class="muted">선행 작업이 같으면 함께 준비됩니다. 각 작업은 검증과 승인 후 직접 실행하세요.</p>
+  <label>워크플로우 이름 <input id="flow-name" maxlength="80"></label>
+  <div id="flow-templates" class="button-row left-align"></div>
+  <ol id="flow-steps" aria-label="워크플로우 단계"></ol>
+  <div id="flow-preview"></div>
+  <div class="button-row left-align"><button id="flow-create" type="button">첫 작업 생성</button><button type="button" id="flow-refresh">새로고침</button></div>
+  <p role="status" id="flow-status"></p>
+  <div id="flow-runs"></div>
+</details>
+<script defer src="/static/workflows.js?v=6"></script>
+<section class="panel wide">
+  <p class="eyebrow">Live Output</p>
+  <h2>실시간 생성 결과</h2>
+  <pre id="result-box">아직 생성된 작업이 없습니다.</pre>
+</section>
+
+<section class="panel wide">
+  <div class="section-head">
+    <div>
+      <p class="eyebrow">Generated Structure</p>
+      <h2>생성 구조</h2>
+    </div>
+  </div>
+  <div class="artifact-layout">
+    <div>
+      <h3>파일 트리</h3>
+      <div id="artifact-tree-box" class="tree-box empty">생성 완료 후 표시됩니다.</div>
+    </div>
+    <div>
+      <h3>실행 순서 · 모듈 및 플러그인</h3><p class="muted">예상 실행 계획 · 조건 및 동적 포함은 실제 실행 로그에서 확인</p><div id="artifact-sequence" class="execution-sequence"></div><h3>구성 연결</h3>
+      <div id="artifact-diagram-box" class="diagram-box empty">생성 완료 후 표시됩니다.</div>
+    </div>
+  </div>
+</section>
+<script defer src="/static/builder-galaxy.js?v=2"></script><script defer src="/static/builder-edit.js?v=2"></script><script defer src="/static/builder.js?v=30"></script>{% endblock %}

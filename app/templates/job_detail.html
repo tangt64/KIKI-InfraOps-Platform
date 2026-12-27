@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Job Detail | KIKI OPS{% endblock %}
+{% block content %}
+{% if job %}
+<link rel="stylesheet" href="/static/automation.css">
+<script defer src="/static/job-view.js"></script>
+<div class="job-view">
+<section class="panel">
+  <div class="section-head">
+    <div>
+      <p class="eyebrow">Job Detail</p>
+      <h1>{{ job.title }}</h1>
+      <p class="muted">{{ job.job_id }}</p>
+    </div>
+    <div class="button-row">
+      <a class="button secondary compact-button" href="/jobs/{{ job.job_id }}/logs">로그 분석</a>
+      <a class="button secondary compact-button" href="/rag?job_id={{ job.job_id }}">RAG</a>
+    </div>
+  </div>
+
+  <div class="metric-grid">
+    <div class="metric"><span>Status</span><strong id="job-status-box">{{ job.status }}</strong></div>
+    <div class="metric"><span>Inventory</span><strong>{{ job.inventory }}</strong></div>
+    <div class="metric"><span>Group</span><strong>{{ job.group_name }}</strong></div>
+    <div class="metric"><span>Summary</span><strong id="job-summary-box">{{ job.summary }}</strong></div>
+  </div>
+
+  <div class="button-row left-align">
+    <button type="button" data-job-action="validate" data-job-id="{{ job.job_id }}">검증</button>
+    <button type="button" data-job-action="dryrun" data-job-id="{{ job.job_id }}">Dry-run</button>
+    <button type="button" data-job-action="approve" data-job-id="{{ job.job_id }}">실행 승인</button>
+    <button type="button" data-job-action="run" data-job-id="{{ job.job_id }}">실행</button>
+  </div>
+  <details><summary>템플릿 저장</summary>
+  <form id="save-job-template" data-job-id="{{ job.job_id }}" hidden>
+    <label>템플릿 이름 <input name="name" maxlength="255" value="{{ job.title }}" required></label>
+    <button type="submit">템플릿 저장</button>
+    <span id="template-status" role="status"></span>
+  </form></details>
+</section>
+
+<section class="panel" data-artifact-job-id="{{ job.job_id }}">
+  <div class="run-layout">
+    <div><h3>실행 순서 · 모듈 및 플러그인</h3><p class="muted">예상 실행 계획 · 조건 및 동적 포함은 실제 실행 로그에서 확인</p><div id="artifact-sequence" class="execution-sequence"></div></div>
+    <div class="run-terminal">  <div class="section-head"><h3>실시간 실행 콘솔</h3><div class="button-row"><button type="button" id="expand-console" aria-expanded="false">확대</button><button type="button" id="execution-restore" data-job-id="{{ job.job_id }}">최근 실행 보기</button><a class="button secondary" id="execution-download" href="/api/jobs/{{ job.job_id }}/execution/run/log?download=1">로그 다운로드</a></div></div><pre id="execution-info" class="muted">러너 · 실행 명령 · 종료 코드</pre><pre id="action-result-box" class="execution-console" aria-live="off">검증, dry-run, 실행 또는 로그 분석을 진행할 수 있습니다.</pre>
+</div>
+  </div>
+  <div id="run-recap" role="status"></div>
+</section>
+<section class="panel">
+  <h2>생성 구조</h2>
+  <div class="artifact-layout">
+    <div>
+      <h3>파일 트리</h3>
+      <div id="artifact-tree-box" class="tree-box empty">불러오는 중입니다.</div>
+    </div>
+    <div>
+      <h3>구성 연결</h3>
+      <div id="artifact-diagram-box" class="diagram-box empty">불러오는 중입니다.</div>
+    </div>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>작업 내용</h2>
+  <p class="muted">요구사항</p>
+  <pre>{{ job.prompt }}</pre>
+  <details>
+    <summary>생성된 YAML 미리보기</summary>
+    <pre id="yaml-box">{{ job.generated_yaml }}</pre>
+  </details>
+</section>
+
+<section class="panel">
+  <h2>검증 및 실행 결과</h2>
+  <div class="result-grid">
+    <pre id="validation-box">{{ job.validation_summary }}</pre>
+    <pre id="dryrun-box">{{ job.dryrun_summary }}</pre>
+    <pre id="run-box">{{ job.run_summary }}</pre>
+  </div>
+</section>
+</div>
+{% else %}
+<section class="panel">
+  <h1>Job not found</h1>
+  <p>요청한 작업을 찾을 수 없습니다.</p>
+</section>
+{% endif %}
+{% endblock %}
+{% block scripts %}{{ super() }}<script src="/static/job_templates.js?v=1"></script>{% endblock %}

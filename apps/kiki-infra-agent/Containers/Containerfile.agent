@@ -1,0 +1,46 @@
+FROM python:3.11-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends openssh-client curl ca-certificates build-essential git tini jq  && rm -rf /var/lib/apt/lists/*
+
+ENV PIP_NO_CACHE_DIR=1 PYTHONUNBUFFERED=1 LANG=C.UTF-8
+
+RUN useradd -m -u 1000 -s /bin/bash agent
+RUN mkdir -p /work && \
+    mkdir -p /home/agent/.ssh && \
+    chown -R agent:agent /home/agent /work && \
+    chmod 700 /home/agent/.ssh
+
+ENV ANSIBLE_CONFIG=/app/ansible.cfg \
+    ANSIBLE_STDOUT_CALLBACK=default \
+    KIKI_UPSTREAM_LLM_BASE_URL=http://127.0.0.1:8080 \
+    KIKI_SYSTEM_PROMPT_FILE=/app/prompts.yaml \
+    KIKI_LLM_MODEL=local-llama
+
+WORKDIR /app
+
+COPY --chown=agent:agent Containers/ansible.cfg ./ansible.cfg
+COPY --chown=agent:agent Containers/requirements.txt ./requirements.txt
+COPY --chown=agent:agent Containers/root_passwd.txt ./root_passwd.txt
+
+RUN python -m pip install -U pip && python -m pip install --no-cache-dir -r requirements.txt
+
+COPY --chown=agent:agent Containers/kiki_agentd.py ./kiki_agentd.py
+COPY --chown=agent:agent Containers/kiki_aiops.py ./kiki_aiops.py
+COPY --chown=agent:agent Containers/kiki_intent.py ./kiki_intent.py
+COPY --chown=agent:agent Containers/kiki_logops.py ./kiki_logops.py
+COPY --chown=agent:agent Containers/kiki_k8s.py ./kiki_k8s.py
+COPY --chown=agent:agent Containers/kiki_role_generator.py ./kiki_role_generator.py
+COPY --chown=agent:agent Containers/kiki_runner.py ./kiki_runner.py
+COPY --chown=agent:agent Containers/prompts.yaml ./prompts.yaml
+
+USER agent
+
+ENV MODEL_URL=http://127.0.0.1:8080/v1 API_KEY=sk-noauth WORK_DIR=/work
+ENV KIKI_AIOPS_INCIDENT_API=http://127.0.0.1:18080 \
+    KIKI_AIOPS_ANALYZER_API=http://127.0.0.1:18081 \
+    KIKI_AIOPS_DASHBOARD_URL=http://127.0.0.1:8081 \
+    KIKI_AIOPS_LAB_PATH=/work/integrations/ml-ai-ops-lab \
+    KIKI_LOGOPS_BASE_URL=http://127.0.0.1:8000
+
+EXPOSE 8082
+ENTRYPOINT ["/usr/bin/tini","-g","--","uvicorn","kiki_agentd:app","--host","0.0.0.0","--port","8082","--proxy-headers"]

@@ -1,0 +1,2 @@
+scripts/build_release.sh text eol=lf
+deploy/kiki-admin.py text eol=lf

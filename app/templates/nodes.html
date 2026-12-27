@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% block title %}VM 상태 | KIKI OPS{% endblock %}
+{% block main_class %}advanced-page{% endblock %}
+{% block content %}
+<section class="panel">
+  <div class="section-head">
+    <div>
+      <p class="eyebrow">VM Observability</p>
+      <h1>전체 VM 상태</h1>
+      <p class="muted">Prometheus/Loki 실시간 관제와 Ansible 상태 스냅샷을 함께 조회합니다.</p>
+      <p class="muted">
+        수집 worker: <span class="status-pill status-{{ worker.status }}">{{ worker.status }}</span>
+        · 최근 heartbeat: {{ worker.last_seen_at or "-" }}
+      </p>
+    </div>
+    <a class="button secondary compact-button" href="{{ grafana_url }}" target="_blank" rel="noreferrer">Grafana 열기</a>
+  </div>
+
+  <div class="metric-grid">
+    <div class="metric"><span>전체 노드</span><strong>{{ summary.total }}</strong></div>
+    <div class="metric"><span>정상</span><strong>{{ summary.healthy }}</strong></div>
+    <div class="metric"><span>경고</span><strong>{{ summary.warning }}</strong></div>
+    <div class="metric"><span>위험</span><strong>{{ summary.critical }}</strong></div>
+    <div class="metric"><span>관제 저하</span><strong>{{ summary.degraded }}</strong></div>
+    <div class="metric"><span>연결 불가</span><strong>{{ summary.unreachable }}</strong></div>
+    <div class="metric"><span>수집 지연</span><strong>{{ summary.stale }}</strong></div>
+    <div class="metric"><span>미수집</span><strong>{{ summary.unknown }}</strong></div>
+  </div>
+
+  <div class="button-row left-align">
+    {% for inventory in inventories %}
+    <button type="button" data-observability-collect data-inventory="{{ inventory }}">
+      {{ inventory }} 상태 수집
+    </button>
+    {% endfor %}
+    <button type="button" class="secondary" data-observability-sync>인벤토리 동기화</button>
+  </div>
+  <pre id="observability-result-box">수집 또는 분석 결과가 여기에 표시됩니다.</pre>
+</section>
+
+<section class="panel">
+  <h2>노드 현황</h2>
+  {% if not can_manage_nodes %}<p role="status">현재 계정에는 등록 제거 권한이 없습니다. 관리자 계정으로 로그인해야 합니다.</p>{% endif %}
+  <p class="muted">등록 제거는 관리자 전용입니다. 실제 VM은 삭제하지 않으며 기존 작업과 수집 로그는 유지됩니다.</p>
+  <p class="muted">개별 서버의 ‘SSH · 로그 수집’을 선택하세요. 전체 인벤토리 상태 수집과 별개이며 다른 서버에는 접속하지 않습니다.</p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>노드</th>
+          <th>상태</th>
+          <th>CPU Load</th>
+          <th>메모리</th>
+          <th>디스크</th>
+          <th>실패 서비스</th>
+          <th>최근 수집</th>
+          <th>작업</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for node in nodes %}
+        {% set snapshot = node.latest_snapshot %}
+        <tr>
+          <td>
+            <strong><a href="/nodes/{{ node.node_id | urlencode }}">{{ node.hostname }}</a></strong><br />
+            <span class="muted">{{ node.inventory }} · {{ node.address }}</span>
+          </td>
+          <td><span class="status-pill status-{{ node.health_status }}">{{ node.health_status }}</span></td>
+          <td>{{ snapshot.cpu_load_1m if snapshot and snapshot.cpu_load_1m is not none else "-" }}</td>
+          <td>{{ "%.1f%%"|format(snapshot.memory_used_percent) if snapshot and snapshot.memory_used_percent is not none else "-" }}</td>
+          <td>{{ "%.1f%%"|format(snapshot.disk_max_used_percent) if snapshot and snapshot.disk_max_used_percent is not none else "-" }}</td>
+          <td>{{ snapshot.failed_service_count if snapshot else "-" }}</td>
+          <td>{{ node.last_seen_at or "-" }}</td>
+          <td>
+            <button type="button" class="secondary compact-button" data-node-ssh="{{ node.node_id }}">SSH · 로그 수집</button>
+            <button type="button" class="secondary compact-button" data-node-analyze data-node-id="{{ node.node_id }}">
+              LLM 분석
+            </button>
+            <button type="button" class="secondary compact-button node-remove-button" data-node-remove="{{ node.node_id }}" data-node-hostname="{{ node.hostname }}" {% if not can_manage_nodes %}disabled title="관리자만 서버 등록을 제거할 수 있습니다"{% endif %}>등록 제거</button>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8">등록된 노드가 없습니다. 인벤토리를 동기화하세요.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel node-remove-confirm" id="node-remove-confirm" aria-labelledby="node-remove-heading" hidden>
+  <h2 id="node-remove-heading">서버 등록 제거 확인</h2>
+  <p>대상: <strong id="node-remove-target"></strong></p>
+  <p>인벤토리와 목록에서만 제거합니다. 실제 VM·기존 작업·수집 로그·키 파일은 유지됩니다. 진행 중인 다른 요청은 취소되지 않습니다.</p>
+  <form id="node-remove-form" class="stack-form">
+    <label>위 서버 이름을 정확히 입력하세요<input name="confirm_hostname" autocomplete="off" required /></label>
+    <div class="button-row left-align">
+      <button type="submit" class="secondary node-remove-button">등록 제거 확정</button>
+      <button type="button" class="secondary" id="node-remove-cancel">취소</button>
+    </div>
+  </form>
+  <p id="node-remove-feedback" role="status" aria-live="polite"></p>
+</section>
+<section class="panel">
+  <h2>최근 수집</h2>
+  <p class="muted">아래는 기존 상태 수집 이력입니다. 개별 journald 수집은 <a href="/jobs">작업 목록</a>에 저장됩니다.</p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Collection ID</th><th>대상</th><th>상태</th><th>노드 수</th><th>시작</th><th>완료</th></tr>
+      </thead>
+      <tbody>
+        {% for item in collections %}
+        <tr>
+          <td>{{ item.collection_id }}</td>
+          <td>{{ item.inventory }}/{{ item.group_name }}</td>
+          <td><span class="status-pill">{{ item.status }}</span></td>
+          <td>{{ item.node_count }}</td>
+          <td>{{ item.started_at }}</td>
+          <td>{{ item.finished_at or "-" }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6">수집 이력이 없습니다.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+<section class="panel node-ssh-panel" id="node-ssh-panel" aria-labelledby="node-ssh-title">
+  <p class="eyebrow">Single Server · Read Only</p>
+  <h2 id="node-ssh-title">SSH 인증 · 연결 테스트 · 로그 수집</h2>
+  <p>선택한 서버 1대만 조회합니다. 패키지 설치·서비스 재시작·권한 상승은 하지 않습니다.</p>
+  {% if not can_operate %}<p role="status">조회 전용 계정입니다. 연결 테스트와 수집은 운영자 또는 관리자 계정으로 로그인하세요.</p>{% endif %}
+  <form id="node-ssh-form" class="stack-form" data-can-operate="{{ 'true' if can_operate else 'false' }}">
+    <label>대상 서버<select name="node_id" required>
+      <option value="">서버를 선택하세요</option>
+      {% for node in nodes %}<option value="{{ node.node_id }}">{{ node.hostname }} · {{ node.inventory }} · {{ node.address }}</option>{% endfor %}
+    </select></label>
+    <div class="form-grid">
+      <label>인증 방식<select name="auth_mode">
+        <option value="password">일회성 비밀번호 (저장 안 함)</option>
+        <option value="controller_key">컨트롤러의 기본 SSH 키</option>
+      </select></label>
+      <label>SSH 비밀번호<input name="password" type="password" autocomplete="off" maxlength="1024" aria-describedby="node-ssh-security" {% if not can_operate %}disabled{% endif %} /></label>
+      <label>최근 시간 (1–168시간)<input name="hours" type="number" value="24" min="1" max="168" required /></label>
+      <label>최대 로그 줄 수 (1–2000)<input name="lines" type="number" value="300" min="1" max="2000" required /></label>
+    </div>
+    <p id="node-ssh-security" class="muted">비밀번호는 요청마다 입력하고 전송 직후 입력칸에서 지웁니다. 저장·자동 수집은 지원하지 않습니다. 기본 키는 서버 실행 환경(Windows는 WSL)의 기본 키를 사용하며, 인벤토리의 임의 SSH 옵션은 사용하지 않습니다. 검증된 호스트 키가 없거나 변경되면 접속을 차단합니다.</p>
+    <div class="button-row left-align">
+      <button type="submit" value="test" {% if not can_operate %}disabled{% endif %}>1. 연결 테스트</button>
+      <button type="submit" value="collect" {% if not can_operate %}disabled{% endif %}>2. journald 수집</button>
+    </div>
+  </form>
+  <p id="node-ssh-result" role="status" aria-live="polite">서버 선택 → 인증 입력 → 연결 테스트 → 인증 재입력 → 로그 수집</p>
+  <a id="node-ssh-analysis" class="button" hidden>3. 수집 로그 분석하기</a>
+</section>
+{% endblock %}
+{% block scripts %}
+{{ super() }}
+<script src="/static/node_ssh.js?v=20260910-1"></script>
+<script src="/static/node_registration.js?v=20260910-inline-confirm"></script>
+{% endblock %}

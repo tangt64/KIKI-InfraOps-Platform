@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+{% from 'agent_icons.html' import icon %}
+{% block title %}에이전트 | KIKI OPS{% endblock %}
+{% block content %}
+<section class="panel">
+  <h1>에이전트·도구·규칙</h1>
+  <p>SLM은 분석하고 제안합니다. 규칙은 실행 가능 여부를 판단하고, 도구는 허용된 작업을 수행합니다.</p>
+  <p class="muted">하나의 설정된 모델을 역할별로 호출합니다. 아래 카드는 기능 설명이며 연결·실행 성공을 뜻하지 않습니다.</p>
+  <div class="agent-grid">
+  {% for key, role in roles.items() %}<article class="agent-card" data-agent-role="{{ key }}" data-agent-label="{{ role[0] }}">{{ icon(role[1]) }}<div><h2>{{ role[0] }} <small>AI</small></h2><p>{{ role[2] }}</p></div></article>{% endfor %}
+  <article class="agent-card">{{ icon('shield') }}<div><h2>승인·정책 <small>규칙</small></h2><p>SLM이 승인하거나 우회할 수 없습니다. 기존 작업의 검증·dry-run·승인 절차를 유지합니다.</p></div></article>
+  <article class="agent-card">{{ icon('terminal') }}<div><h2>Ansible 실행 <small>도구</small></h2><p>작업 메뉴에서 승인된 플레이북을 실행합니다. 아래 읽기 전용 에이전트는 배포하지 않습니다.</p></div></article>
+  </div>
+  <details><summary>조회 도구와 준비사항</summary><div class="agent-grid">
+  {% for key, tool in tools.items() %}<article class="agent-card" data-agent-role="{{ key }}" data-agent-label="{{ tool[0] }}">{{ icon(tool[1]) }}<div><h2>{{ tool[0] }} <small>도구</small></h2><p>{{ tool[2] }}</p><p>{% if key in available %}실행 시 연결 확인{% else %}작업 ID 또는 관리자 연결 설정 필요{% endif %}</p></div></article>{% endfor %}
+  </div></details>
+</section>
+<section class="panel agent-execution" aria-labelledby="agent-execution-title">
+  <div class="agent-execution-heading">
+    <div><p class="eyebrow">READ-ONLY WORKFLOW</p><h2 id="agent-execution-title">읽기 전용 에이전트 실행</h2></div>
+    <span class="agent-readonly-badge">{{ icon('shield') }}조회 전용</span>
+  </div>
+  <p class="muted">도구 선택 → 실제 조회 → SLM 해설. 한 번에 도구 하나를 사용하며 자유 명령·VM 변경은 지원하지 않습니다.</p>
+  <form id="agent-form">
+    <div class="agent-field"><label for="agent-question">무엇을 확인할까요?</label><textarea id="agent-question" rows="4" required maxlength="3000" aria-describedby="agent-question-help" placeholder="예: KIKI-Lab 데모 서비스 상태를 확인하고 설명해줘"></textarea><small id="agent-question-help">확인할 대상과 궁금한 점을 적어주세요. 비밀번호·토큰은 입력하지 마세요.</small></div>
+    <div class="agent-input-grid">
+      <div class="agent-field"><label for="agent-tool">사용할 도구</label><select id="agent-tool" aria-describedby="agent-tool-help"><option value="auto">SLM이 선택</option>{% for key, tool in tools.items() %}<option value="{{ key }}">{{ tool[0] }}{% if key not in available %} · 작업 ID/연결 설정 필요{% endif %}</option>{% endfor %}</select><small id="agent-tool-help">자동 선택하거나 준비된 조회 도구를 직접 지정하세요.</small></div>
+      <div class="agent-field"><label for="agent-job">작업 ID <span class="agent-field-optional">해당 도구 사용 시</span></label><input id="agent-job" maxlength="80" pattern="[a-zA-Z0-9_-]*" placeholder="작업 목록의 Job ID" aria-describedby="agent-job-help" /><small id="agent-job-help">작업 로그·근거 검색·정책 검사에는 필수입니다.</small></div>
+    </div>
+    <div class="agent-execution-actions">
+      <button id="agent-submit" type="submit" {% if not can_run %}disabled aria-describedby="agent-permission-help"{% endif %}>조회 및 분석</button>
+      {% if not can_run %}<p id="agent-permission-help">조회 실행은 운영자 이상에게 허용됩니다. 관리자에게 권한을 요청하세요.</p>{% else %}<p>실제 조회 결과를 바탕으로 SLM이 해설합니다.</p>{% endif %}
+    </div>
+  </form>
+  <div class="agent-execution-status">
+    <h3>실행 상태</h3>
+    <div id="agent-activity" role="status" aria-live="polite">실행 상태 확인 중…</div>
+    <p class="muted">3초마다 확인 · 실행 중인 아이콘만 점멸하며 완료·실패·취소 시 멈춥니다.</p>
+  </div>
+  <p id="agent-feedback" role="status" aria-live="polite"></p>
+</section>
+<section class="panel"><h2>내 실행 이력</h2><p class="muted">이 화면에서 실행한 도구·해설 기록입니다. 기존 자동화·대화의 전체 호출 이력은 포함하지 않습니다.</p><button id="agent-refresh" type="button" class="secondary">새로고침</button><div id="agent-runs" aria-live="polite"></div></section>
+{% endblock %}
+{% block scripts %}{{ super() }}<script src="/static/agents.js?v=20260910-terminology"></script>{% endblock %}

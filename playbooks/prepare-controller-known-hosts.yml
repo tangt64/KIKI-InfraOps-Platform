@@ -1,0 +1,46 @@
+---
+- name: Install pinned SSH host keys on the Ansible controller
+  hosts: "{{ target_hosts | default('all') }}"
+  gather_facts: false
+  serial: 1
+  vars:
+    controller_known_hosts_path: "{{ lookup('env', 'HOME') }}/.ssh/known_hosts"
+
+  tasks:
+    - name: Require a pinned host key from inventory
+      ansible.builtin.assert:
+        that:
+          - ssh_host_key is defined
+          - ssh_host_key | length > 20
+        fail_msg: >-
+          Define ssh_host_key as '<key-type> <base64-key>' in host_vars after
+          verifying the fingerprint through a trusted channel.
+
+    - name: Ensure controller SSH directory exists
+      ansible.builtin.file:
+        path: "{{ controller_known_hosts_path | dirname }}"
+        state: directory
+        mode: "0700"
+      delegate_to: localhost
+      become: false
+    - name: Add pinned host key to known_hosts
+      ansible.builtin.known_hosts:
+        path: "{{ controller_known_hosts_path }}"
+        name: >-
+          {{
+            ('[' ~ (ansible_host | default(inventory_hostname)) ~ ']:' ~ (ansible_port | default(22) | string))
+            if (ansible_port | default(22) | int) != 22
+            else (ansible_host | default(inventory_hostname))
+          }}
+        key: >-
+          {{
+            (
+              '[' ~ (ansible_host | default(inventory_hostname)) ~ ']:' ~
+              (ansible_port | default(22) | string)
+            )
+            if (ansible_port | default(22) | int) != 22
+            else (ansible_host | default(inventory_hostname))
+          }} {{ ssh_host_key }}
+        state: present
+      delegate_to: localhost
+      become: false

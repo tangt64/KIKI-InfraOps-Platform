@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Log Analysis | KIKI OPS{% endblock %}
+{% block content %}
+{% if job %}
+<section class="panel">
+  <div class="section-head">
+    <div>
+      <p class="eyebrow">Log Analysis</p>
+      <h1>로그 수집 및 분석</h1>
+      <p class="muted">{{ job.title }} | {{ job.inventory }} / {{ job.group_name }}</p>
+    </div>
+    <a class="button secondary compact-button" href="/rag?job_id={{ job.job_id }}">RAG 콘솔</a>
+  </div>
+
+  <form id="log-collect-analyze-form" data-job-id="{{ job.job_id }}" class="stack-form">
+    <label>
+      원격 로그 경로
+      <textarea name="remote_paths" rows="4" placeholder="/var/log/nginx/error.log&#10;/var/log/messages" required></textarea>
+    </label>
+    <div class="form-grid">
+      <label>
+        수집 라인 수
+        <input type="number" name="tail_lines" min="10" max="5000" step="10" value="300" />
+      </label>
+      <label>
+        분석 목적
+        <input type="text" name="analysis_goal" value="장애 원인 분석" />
+      </label>
+    </div>
+    <div class="button-row left-align">
+      <button type="submit">수집 + LLM 분석 시작</button>
+      <button type="button" class="secondary compact-button" data-server-log-collect data-job-id="{{ job.job_id }}">Forensic 로그 수집</button>
+      <button type="button" class="secondary compact-button" data-node-status-collect data-job-id="{{ job.job_id }}">VM 상태 스냅샷</button>
+      <button type="button" class="secondary compact-button" data-log-analysis data-job-id="{{ job.job_id }}">분석 새로고침</button>
+      <button type="button" class="secondary compact-button" data-log-vector-index data-job-id="{{ job.job_id }}">RAG 인덱스</button>
+      <button type="button" class="secondary compact-button" data-log-rag-context data-job-id="{{ job.job_id }}">RAG 조회</button>
+      <button type="button" class="secondary compact-button" data-log-remediate data-job-id="{{ job.job_id }}">수정 제안</button>
+    </div>
+  </form>
+</section>
+
+<section class="panel">
+  <h2>실시간 분석</h2>
+  <pre id="action-result-box">로그 경로를 입력하고 수집 + LLM 분석을 시작하세요.</pre>
+</section>
+
+<section class="panel">
+  <h2>정적 로그 요약</h2>
+  <div id="log-analysis-box" class="log-analysis">로그 분석 정보를 불러오는 중입니다.</div>
+</section>
+
+<section class="panel">
+  <h2>RAG 컨텍스트</h2>
+  <pre id="log-rag-box">RAG 조회 결과가 여기에 표시됩니다.</pre>
+</section>
+{% else %}
+<section class="panel">
+  <h1>Job not found</h1>
+  <p>요청한 작업을 찾을 수 없습니다.</p>
+</section>
+{% endif %}
+{% endblock %}

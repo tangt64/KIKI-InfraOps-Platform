@@ -1,0 +1,24 @@
+[Unit]
+Description=KIKI Prometheus node_exporter
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image={{ node_exporter_image }}
+ContainerName=kiki-node-exporter
+Network=host
+Volume=/:/host:ro,rslave
+{% if dbus_socket.stat.exists | default(false) %}
+Volume=/run/dbus/system_bus_socket:/run/dbus/system_bus_socket:ro
+{% endif %}
+SecurityLabelDisable=true
+PodmanArgs=--pid=host
+Exec=--path.rootfs=/host --web.listen-address=:{{ node_exporter_port }} --collector.systemd --collector.processes
+
+[Service]
+Restart=always
+RestartSec=10
+TimeoutStartSec=180
+
+[Install]
+WantedBy=multi-user.target

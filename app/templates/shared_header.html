@@ -1,0 +1,31 @@
+{% from "agent_icons.html" import icon %}
+<header class="kiki-header workspace">
+  <a class="kiki-brand" href="/dashboard"><b aria-hidden="true">K</b>KIKI OPS</a>
+  {% if active_page != 'login' %}
+  <button class="menu-toggle" aria-expanded="false" aria-controls="workspace-menu" type="button">메뉴</button>
+  <nav id="workspace-menu" class="kiki-nav" aria-label="주 메뉴">
+    {% for section, items in [
+      ('', [('dashboard','/dashboard','대시보드','grid')]),
+      ('인프라', [('nodes','/nodes','서버 목록','server'),('monitoring','/monitoring','모니터링','pulse'),('console','/console/','연결 · 진단','cloud')]),
+      ('자동화', [('main','/main','자동화 요청','code'),('jobs','/jobs','작업 이력','logs')]),
+      ('AI 운영', [('rag','/rag','로그 분석','search'),('prompt','/prompt','LLM 대화','chat'),('agents','/agents','에이전트','route')]),
+      ('관리', [('terminal','/terminal','터미널','terminal'),('settings','/settings','설정','gear')])
+    ] %}
+      {% if section %}<strong>{{ section }}</strong>{% endif %}
+      {% for key,url,label,symbol in items %}
+      <a href="{{ url }}" {% if active_page == key %}aria-current="page"{% endif %}>{{ icon(symbol) }}{{ label }}</a>
+      {% endfor %}
+    {% endfor %}
+  </nav>
+  <script defer src="/static/workspace.js"></script>
+  {% endif %}
+  <div class="kiki-account">
+    <span {% if active_page == 'console' %}id="auth-status"{% else %}data-auth-status{% endif %}>로그인 확인 중</span>
+    {% if active_page != 'console' %}<a href="/" data-auth-login-link>로그인</a>{% endif %}
+    <button type="button" class="kiki-logout" title="현재 세션을 종료하고 로그인 화면으로 이동" {% if active_page == 'console' %}id="auth-logout"{% else %}data-auth-logout{% endif %} hidden>
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v16h5M14 8l4 4-4 4M8 12h10"/></svg>
+      <span>로그아웃</span>
+    </button>
+    <span class="kiki-auth-feedback" data-auth-feedback role="alert"></span>
+  </div>
+</header>

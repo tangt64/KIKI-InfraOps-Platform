@@ -1,0 +1,118 @@
+---
+- name: Collect syslog and journald logs from target servers
+  hosts: "{{ target_hosts | default('all') }}"
+  become: true
+  gather_facts: false
+  vars:
+    log_tail_lines: 300
+    forensic_since: "2 hours ago"
+    forensic_max_bytes: 1048576
+    controller_job_dir: "{{ playbook_dir }}/../data/jobs/manual"
+    server_log_dir: "{{ controller_job_dir }}/server-logs"
+    combined_log_path: "{{ controller_job_dir }}/server-system-logs.log"
+    fetch_var_log_files: true
+    var_log_fetch_paths:
+      - /var/log/messages
+      - /var/log/syslog
+      - /var/log/secure
+      - /var/log/auth.log
+      - /var/log/dmesg
+      - /var/log/cloud-init.log
+
+  pre_tasks:
+    - name: Create local server log directory
+      ansible.builtin.file:
+        path: "{{ server_log_dir }}"
+        state: directory
+        mode: "0750"
+      delegate_to: localhost
+      become: false
+      run_once: true
+
+  tasks:
+    - name: Read bounded journald evidence
+      ansible.builtin.shell: |
+        echo '### HOST {{ inventory_hostname }}'
+        echo '### SYSTEMD JOURNALD'
+        if command -v journalctl >/dev/null 2>&1; then
+          journalctl --no-pager --since {{ forensic_since | quote }} -n {{ log_tail_lines | int }} -o short-iso
+        else
+          echo 'journalctl not found'
+        fi
+      args:
+        executable: /bin/sh
+      register: collected_system_logs
+      changed_when: false
+      failed_when: false
+
+    - name: Read bounded tails from requested log files
+      ansible.builtin.shell: |
+        if [ -r {{ item | quote }} ] && [ -f {{ item | quote }} ]; then
+          echo "### FILE {{ item }}"
+          tail -c {{ forensic_max_bytes | int }} -- {{ item | quote }} | tail -n {{ log_tail_lines | int }}
+        else
+          echo "### FILE {{ item }} unavailable"
+        fi
+      args:
+        executable: /bin/sh
+      loop: "{{ var_log_fetch_paths }}"
+      register: bounded_file_logs
+      changed_when: false
+      failed_when: false
+      when: fetch_var_log_files | bool
+
+    - name: Save bounded per-host forensic evidence on controller
+      ansible.builtin.copy:
+        dest: "{{ server_log_dir }}/{{ inventory_hostname }}.log"
+        content: |
+          {{ collected_system_logs.stdout | default('') }}
+          {{ collected_system_logs.stderr | default('') }}
+          {% for result in bounded_file_logs.results | default([]) %}
+          {{ result.stdout | default('') }}
+          {{ result.stderr | default('') }}
+          {% endfor %}
+        mode: "0640"
+      delegate_to: localhost
+      become: false
+
+    - name: Check requested paths for forensic manifest
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop: "{{ var_log_fetch_paths }}"
+      register: forensic_file_stats
+      when: fetch_var_log_files | bool
+      failed_when: false
+
+    - name: Save forensic collection manifest
+      ansible.builtin.copy:
+        dest: "{{ server_log_dir }}/{{ inventory_hostname }}.manifest.json"
+        content: >-
+          {{
+            {
+              'host': inventory_hostname,
+              'collected_at': now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ'),
+              'since': forensic_since,
+              'tail_lines': log_tail_lines,
+              'max_bytes_per_file': forensic_max_bytes,
+              'paths': forensic_file_stats.results | default([])
+            } | to_nice_json
+          }}
+        mode: "0640"
+      delegate_to: localhost
+      become: false
+
+  post_tasks:
+    - name: Combine per-host logs for job analysis
+      ansible.builtin.shell: |
+        for f in "{{ server_log_dir }}"/*.log; do
+          [ -f "$f" ] || continue
+          echo "===== $(basename "$f") ====="
+          cat "$f"
+          echo
+        done > "{{ combined_log_path }}"
+      args:
+        executable: /bin/sh
+      delegate_to: localhost
+      become: false
+      run_once: true
+      changed_when: true

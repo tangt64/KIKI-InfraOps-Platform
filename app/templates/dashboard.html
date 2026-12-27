@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}대시보드 | KIKI OPS{% endblock %}
+{% block main_class %}overview{% endblock %}
+{% block content %}
+{% from 'agent_icons.html' import icon %}
+{% set labels = {'SUCCESS':'성공','FAILED':'실행 실패','VALIDATION_FAILED':'검증 실패','DRYRUN_FAILED':'모의 실행 실패','RUNNING':'실행 중','CREATED':'생성','GENERATED':'생성 완료','VALIDATED':'검증 완료','DRYRUN_OK':'모의 실행 완료','APPROVED':'승인 완료'} %}
+<div class="dash-head">
+  <div><h1>대시보드</h1><small>{{ now.strftime('%Y.%m.%d  %H:%M') }} UTC 기준</small></div>
+  <a class="new-job" href="/main">＋ 새 자동화 요청</a>
+</div>
+<div class="metrics">
+  {% for name,value,symbol,url in [('전체 서버',servers,'server','/nodes'),('정상 서버',counts[0],'pulse','/nodes'),('주의 · 장애',counts[1]+counts[2],'shield','/nodes'),('최근 %d일 생성 작업'|format(days),totals.total(),'logs','/jobs')] %}
+  <a class="tile" href="{{ url }}"><span>{{ name }}</span><strong>{{ value }}</strong>{{ icon(symbol) }}</a>
+  {% endfor %}
+</div>
+<div class="dash-charts">
+  <section class="tile">
+    <div class="dash-head"><h2>작업 생성 추이</h2>
+      <div class="period">{% for n in [7,14] %}<a href="?days={{ n }}" {% if n==days %}aria-current="true"{% endif %}>{{ n }}일</a>{% endfor %}</div>
+    </div>
+    <div class="legend">{% for key,label in [('success','성공'),('failed','실패'),('other','그 외')] %}<span><i class="{{ key }}"></i>{{ label }} {{ totals[key] }}</span>{% endfor %}</div>
+    {% if totals.total() %}
+    <div class="bars">
+      {% for day,bucket in series.items() %}
+      <div tabindex="0" aria-label="{{ day }} 성공 {{ bucket.success or 0 }} 실패 {{ bucket.failed or 0 }} 그 외 {{ bucket.other or 0 }}">
+        <small>{{ bucket.total() }}</small>
+        {% for key in ['other','failed','success'] %}<b class="{{ key }}" style="height:{{ 80 * bucket[key] / peak }}%"></b>{% endfor %}
+        <time>{{ day.strftime('%m/%d') }}</time>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}<p class="dash-empty">최근 {{ days }}일 동안 생성한 작업이 없습니다.</p>{% endif %}
+  </section>
+  <section class="tile">
+    <div class="dash-head"><h2>서버 상태</h2><a href="/nodes">서버 목록 →</a></div>
+    {% if servers %}
+    {% set healthy = counts[0]*100/servers %}
+    {% set warning = healthy + counts[1]*100/servers %}
+    <div class="health-view">
+      <div class="ring" style="--a:{{ healthy }}%;--b:{{ warning }}%;--c:{{ 100-counts[3]*100/servers }}%">
+        <div><strong>{{ healthy|round|int }}%</strong>정상 비율</div>
+      </div>
+      <div>{% for title in ['정상','주의·저하','장애·접속 불가','미확인·만료'] %}
+        <div><i></i>{{ title }}<b>{{ counts[loop.index0] }}</b></div>
+      {% endfor %}</div>
+    </div>
+    {% else %}<p class="dash-empty">등록된 서버가 없습니다. <a href="/nodes">서버 등록하기 →</a></p>{% endif %}
+  </section>
+</div>
+<section class="tile recent">
+  <div class="dash-head"><h2>최근 작업</h2><a href="/jobs">전체 보기 →</a></div>
+  {% if jobs %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>작업명</th><th>인벤토리</th><th>대상 그룹</th><th>상태</th><th>생성 시각 (UTC)</th></tr></thead>
+    <tbody>{% for job in jobs %}
+      <tr><td><a href="/jobs/{{ job.job_id }}">{{ job.title or job.job_id }}</a></td><td>{{ job.inventory }}</td><td>{{ job.group_name }}</td>
+      <td><span class="job-tag {{ job.status }}">{{ labels.get(job.status,job.status) }}</span></td>
+      <td>{{ job.created_at.strftime('%m/%d %H:%M') }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p>아직 작업이 없습니다. <a href="/main">첫 자동화 요청 만들기 →</a></p>{% endif %}
+</section>
+{% endblock %}

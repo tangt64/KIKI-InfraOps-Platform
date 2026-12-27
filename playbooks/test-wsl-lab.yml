@@ -1,0 +1,38 @@
+---
+- name: Verify the dedicated KIKI WSL lab
+  hosts: wsl_lab
+  gather_facts: true
+  become: false
+  tasks:
+    - name: Refuse to modify any other machine
+      ansible.builtin.assert:
+        that:
+          - ansible_hostname == 'kiki-lab'
+          - ansible_host == '127.0.0.1'
+          - ansible_port | int == 22222
+          - ansible_service_mgr == 'systemd'
+    - name: Create a dedicated test directory
+      ansible.builtin.file:
+        path: /var/lib/kiki-lab
+        state: directory
+        mode: '0750'
+    - name: Write an idempotent test marker
+      ansible.builtin.copy:
+        dest: /var/lib/kiki-lab/playbook-test.txt
+        content: "KIKI OPS Ansible lab verified\n"
+        mode: '0640'
+    - name: Emit a lab-only journal event
+      ansible.builtin.command:
+        argv: [logger, -t, kiki-lab, KIKI OPS playbook connectivity test passed]
+      changed_when: false
+      when: not ansible_check_mode
+    - name: Read the lab journal event
+      ansible.builtin.command:
+        argv: [journalctl, -t, kiki-lab, -n, '3', --no-pager]
+      changed_when: false
+      when: not ansible_check_mode
+      register: lab_journal
+    - name: Show journal result
+      ansible.builtin.debug:
+        var: lab_journal.stdout_lines
+      when: not ansible_check_mode

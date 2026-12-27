@@ -1,0 +1,27 @@
+{{with .Dashboard}}
+<div class="dash-head"><div><h1>대시보드</h1><small>{{.Now}} UTC 기준</small></div><a class="new-job" href="/main">＋ 새 자동화 요청</a></div>
+<div class="metrics">
+  <a class="tile" href="/nodes"><span>전체 서버</span><strong>{{.Servers}}</strong>{{icon "server"}}</a>
+  <a class="tile" href="/nodes"><span>정상 서버</span><strong>{{.Healthy}}</strong>{{icon "pulse"}}</a>
+  <a class="tile" href="/nodes"><span>주의 · 장애</span><strong>{{.Alerts}} / {{.Faults}}</strong>{{icon "shield"}}</a>
+  <a class="tile" href="/jobs"><span>최근 {{.Days}}일 생성 작업</span><strong>{{.Total}}</strong>{{icon "logs"}}</a>
+</div>
+<div class="dash-charts">
+  <section class="tile">
+    <div class="dash-head"><h2>작업 생성 추이</h2><div class="period"><a href="?days=7" {{if eq .Days 7}}aria-current="true"{{end}}>7일</a><a href="?days=14" {{if eq .Days 14}}aria-current="true"{{end}}>14일</a></div></div>
+    <div class="legend"><span><i class="success"></i>성공 {{.Success}}</span><span><i class="failed"></i>실패 {{.Failed}}</span><span><i class="other"></i>그 외 {{.Other}}</span></div>
+    {{if .Total}}
+    <div class="bars">{{range .Series}}<div tabindex="0" aria-label="{{.Date}} 성공 {{.Success}} 실패 {{.Failed}} 그 외 {{.Other}}"><small>{{.Total}}</small><b class="other" style="height:{{.OtherHeight}}%"></b><b class="failed" style="height:{{.FailedHeight}}%"></b><b class="success" style="height:{{.SuccessHeight}}%"></b><time>{{.Date}}</time></div>{{end}}</div>
+    {{else}}<p class="dash-empty">최근 {{.Days}}일 동안 생성한 작업이 없습니다.</p>{{end}}
+  </section>
+  <section class="tile"><div class="dash-head"><h2>서버 상태</h2><a href="/nodes">서버 목록 →</a></div>
+    {{if .Servers}}<div class="health-view"><div class="ring" style="{{.RingStyle}}"><div><strong>{{.HealthyPercent}}%</strong>정상 비율</div></div><div><div><i></i>정상<b>{{.Healthy}}</b></div><div><i></i>주의·저하<b>{{.Alerts}}</b></div><div><i></i>장애·접속 불가<b>{{.Faults}}</b></div><div><i></i>미확인·만료<b>{{.Unknown}}</b></div></div></div>
+    {{else}}<p class="dash-empty">등록된 서버가 없습니다. <a href="/nodes">서버 등록하기 →</a></p>{{end}}
+  </section>
+</div>
+<section class="tile recent"><div class="dash-head"><h2>최근 작업</h2><a href="/jobs">전체 보기 →</a></div>
+  {{if .Recent}}<div class="table-wrap"><table><thead><tr><th>작업명</th><th>인벤토리</th><th>대상 그룹</th><th>상태</th><th>생성 시각 (UTC)</th></tr></thead><tbody>
+  {{range .Recent}}<tr><td><a href="/jobs/{{.ID}}">{{if .Title}}{{.Title}}{{else}}{{.ID}}{{end}}</a></td><td>{{.Inventory}}</td><td>{{.Group}}</td><td><span class="job-tag {{.Status}}">{{jobLabel .Status}}</span></td><td>{{.Created.UTC.Format "01/02 15:04"}}</td></tr>{{end}}
+  </tbody></table></div>{{else}}<p>아직 작업이 없습니다. <a href="/main">첫 자동화 요청 만들기 →</a></p>{{end}}
+</section>
+{{end}}

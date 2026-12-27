@@ -1,0 +1,36 @@
+package main
+
+import "testing"
+
+func TestKoreanNestedRetry(t *testing.T) {
+	in := builderInput{Title: "경로 확인", Group: "kiki_go_test", Request: "/var/log는 폴더, /etc/hosts는 일반 파일이 맞는지 확인해줘"}
+	in.schema = func(string) (ansibleModuleSchema, error) {
+		return ansibleModuleSchema{Options: map[string]ansibleOptionDoc{
+			"paths": {Type: "list", Elements: "dict", Required: true, Suboptions: map[string]ansibleOptionDoc{
+				"path": {Type: "path", Required: true}, "name": {Type: "str", Required: true}, "kind": {Type: "str", Required: true},
+			}},
+		}}, nil
+	}
+	_, _, firstRetry, firstErr := generateBuilderPlan(in, "", map[string]string{pathInfoID: ""}, func(string) (string, error) { return "directory,file", nil })
+	if firstErr != nil || firstRetry != 0 {
+		t.Fatal(firstErr, firstRetry)
+	}
+	calls := 0
+	blocks, _, retry, err := generateBuilderPlan(in, "", map[string]string{pathInfoID: ""}, func(string) (string, error) {
+		calls++
+		if calls == 1 {
+			return `{"paths":[{"path":"/etc/hosts","kind":"file"},{"path":"/var/log","kind":"directory"}]}`, nil
+		}
+		return "directory,file", nil
+	})
+	if err != nil || retry != 1 || len(blocks) != 1 {
+		t.Fatal(err, retry, blocks)
+	}
+	rows := blocks[0].Options["paths"].([]any)
+	if len(rows) != 2 || rows[0].(map[string]any)["name"] != "log" || rows[1].(map[string]any)["kind"] != "file" {
+		t.Fatal(rows)
+	}
+	if _, err := requestedChecks("/etc와 /usr/bin은 폴더가 맞는지 확인"); err == nil {
+		t.Fatal("missing first type accepted")
+	}
+}

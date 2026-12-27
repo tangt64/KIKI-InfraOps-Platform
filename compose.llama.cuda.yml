@@ -1,0 +1,11 @@
+# Docker Compose + NVIDIA Container Toolkit. Not a Podman GPU configuration.
+services:
+  llama:
+    image: ${LLAMA_CUDA_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda}
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

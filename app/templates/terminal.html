@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}웹 터미널 | KIKI OPS{% endblock %}
+{% block main_class %}advanced-page{% endblock %}
+{% block content %}
+<section class="panel terminal-page">
+  <div class="section-head">
+    <div>
+      <p class="eyebrow">Controlled Console</p>
+      <h1>웹 터미널</h1>
+      <p class="muted">허용된 운영 명령만 실행하고 transcript를 activity log에 저장합니다.</p>
+    </div>
+    <div class="button-row">
+      <button type="button" data-terminal-connect>연결</button>
+      <button class="secondary" type="button" data-terminal-clear>화면 지우기</button>
+    </div>
+  </div>
+
+  <div class="terminal-layout">
+    <div class="terminal-shell">
+      <div id="xterm-container" class="xterm-container"></div>
+      <pre id="terminal-fallback" class="terminal-fallback" hidden></pre>
+      <form id="terminal-command-form" class="terminal-command">
+        <input id="terminal-command-input" type="text" autocomplete="off" placeholder="help 또는 job dryrun <job_id>" />
+        <button type="submit">전송</button>
+      </form>
+    </div>
+    <aside class="terminal-help">
+      <h2>지원 명령</h2>
+      <ul>
+        <li><code>help</code></li>
+        <li><code>ansible --version</code></li>
+        <li><code>kubectl version</code></li>
+        <li><code>openstack --version</code></li>
+        <li><code>job dryrun &lt;job_id&gt;</code></li>
+        <li><code>job run &lt;job_id&gt;</code></li>
+      </ul>
+      <p class="muted">자유 shell은 비활성화되어 있습니다. 모든 실행 결과는 transcript로 저장됩니다.</p>
+    </aside>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+{{ super() }}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.5.0/css/xterm.min.css" />
+<script src="https://cdn.jsdelivr.net/npm/xterm@5.5.0/lib/xterm.min.js"></script>
+<script src="/static/xterm-local-adapter.js?v=20260622-terminal"></script>
+<script src="/static/terminal.js?v=20260909-connection"></script>
+{% endblock %}

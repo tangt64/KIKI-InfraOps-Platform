@@ -1,0 +1,30 @@
+#monitor-app { max-width:1200px; margin:auto; }
+.monitor-heading { display:flex; justify-content:space-between; align-items:center; gap:16px; }
+.monitor-heading h1 { display:flex; align-items:center; gap:10px; }
+.monitor-heading p,.monitor-help p { color:#52647b; line-height:1.7; }
+.monitor-help { padding:16px; margin:16px 0; border:1px solid #d0dbe8; border-radius:8px; }
+.monitor-help summary { cursor:pointer; }
+.monitor-help li { margin:10px 0; }
+.monitor-summary { display:flex; flex-wrap:wrap; gap:12px; margin:20px 0; }
+.monitor-summary span { padding:10px 18px; background:#edf3f9; border-radius:8px; }
+.monitor-targets { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }
+.monitor-target { min-width:0; padding:20px; background:white; border:1px solid #cedbe8; border-radius:10px; }
+.monitor-target h2 { display:flex; align-items:center; gap:10px; font-size:18px; overflow-wrap:anywhere; }
+.monitor-target p { line-height:1.6; overflow-wrap:anywhere; }
+.monitor-target form { display:grid; gap:12px; margin-top:16px; }
+.monitor-target label { display:grid; gap:6px; }
+.monitor-target input[type=checkbox] { width:18px; height:18px; min-height:18px; }
+.monitor-target label.monitor-check { display:flex; align-items:center; gap:8px; }
+.monitor-actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:16px; }
+#monitor-app button { min-height:44px; padding:8px 14px; }
+#monitor-app button:disabled { opacity:.55; cursor:not-allowed; }
+.monitor-dot { width:12px; height:12px; border-radius:50%; background:#77859a; flex-shrink:0; }
+.monitor-dot[data-health=normal] { background:#178453; }
+.monitor-dot[data-health=warning] { background:#b46b00; }
+.monitor-dot.running { animation:monitor-pulse 1.8s ease-in-out infinite; }
+@keyframes monitor-pulse { 50% { opacity:.25; } }
+@media(prefers-reduced-motion:reduce) { .monitor-dot.running { animation:none; } }
+#monitor-history { margin-top:24px; }
+#monitor-history details { margin:12px 0; padding:16px; border:1px solid #cedbe8; border-radius:8px; }
+#monitor-history pre { white-space:pre-wrap; overflow-wrap:anywhere; max-height:500px; overflow:auto; }
+@media(max-width:720px) { .monitor-targets { grid-template-columns:1fr; } .monitor-heading { align-items:flex-start; flex-direction:column; } }

@@ -1,0 +1,58 @@
+logging {
+  level  = "info"
+  format = "logfmt"
+}
+
+local.file_match "varlogs" {
+  path_targets = [
+    {"__path__" = "/var/log/*.log", "job" = "varlogs", "host" = "{{ inventory_hostname }}", "inventory" = "{{ inventory_dir | basename }}"},
+    {"__path__" = "/var/log/messages", "job" = "varlogs", "host" = "{{ inventory_hostname }}"},
+    {"__path__" = "/var/log/syslog", "job" = "varlogs", "host" = "{{ inventory_hostname }}"},
+    {"__path__" = "/var/log/secure", "job" = "varlogs", "host" = "{{ inventory_hostname }}"},
+    {"__path__" = "/var/log/auth.log", "job" = "varlogs", "host" = "{{ inventory_hostname }}"},
+  ]
+}
+
+loki.source.file "varlogs" {
+  targets    = local.file_match.varlogs.targets
+  forward_to = [loki.process.varlogs.receiver]
+}
+
+loki.process "varlogs" {
+  stage.static_labels {
+    values = {
+      source = "grafana-alloy",
+    }
+  }
+  forward_to = [loki.write.central.receiver]
+}
+
+loki.source.journal "system" {
+  labels = {
+    job    = "systemd-journal",
+    host   = "{{ inventory_hostname }}",
+    inventory = "{{ inventory_dir | basename }}",
+    source = "grafana-alloy",
+  }
+  forward_to = [loki.process.journal.receiver]
+}
+
+loki.process "journal" {
+  stage.relabel {
+    rule {
+      source_labels = ["__journal__systemd_unit"]
+      target_label  = "unit"
+    }
+    rule {
+      source_labels = ["__journal_priority_keyword"]
+      target_label  = "level"
+    }
+  }
+  forward_to = [loki.write.central.receiver]
+}
+
+loki.write "central" {
+  endpoint {
+    url = "{{ loki_push_url }}"
+  }
+}

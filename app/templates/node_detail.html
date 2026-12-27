@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}{{ node.hostname }} | KIKI OPS{% endblock %}
+{% block content %}
+<section class="panel">
+  <div class="section-head">
+    <div>
+      <p class="eyebrow">VM Detail</p>
+      <h1>{{ node.hostname }}</h1>
+      <p class="muted">{{ node.inventory }} · {{ node.address }} · {{ node.groups | join(", ") }}</p>
+    </div>
+    <div class="button-row">
+      <a class="button secondary compact-button" href="/nodes">전체 VM</a>
+      <a class="button secondary compact-button" href="{{ grafana_url }}" target="_blank" rel="noreferrer">Grafana</a>
+    </div>
+  </div>
+  <p>
+    상태: <span class="status-pill status-{{ node.health_status }}">{{ node.health_status }}</span>
+    · 최근 수집: {{ node.last_seen_at or "-" }}
+  </p>
+  {% if node.latest_snapshot %}
+  <pre>{{ node.latest_snapshot.source_status | tojson(indent=2) }}</pre>
+  <p class="muted">{{ node.latest_snapshot.health_reason }}</p>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <h2>Snapshot History</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>수집 시각</th><th>상태</th><th>CPU Load</th><th>메모리</th><th>디스크</th><th>실패 서비스</th><th>Critical 로그</th></tr>
+      </thead>
+      <tbody>
+        {% for item in snapshots %}
+        <tr>
+          <td>{{ item.collected_at }}</td>
+          <td><span class="status-pill status-{{ item.health_status }}">{{ item.health_status }}</span></td>
+          <td>{{ item.cpu_load_1m if item.cpu_load_1m is not none else "-" }}</td>
+          <td>{{ "%.1f%%"|format(item.memory_used_percent) if item.memory_used_percent is not none else "-" }}</td>
+          <td>{{ "%.1f%%"|format(item.disk_max_used_percent) if item.disk_max_used_percent is not none else "-" }}</td>
+          <td>{{ item.failed_service_count }}</td>
+          <td>{{ item.critical_log_count }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7">수집된 스냅샷이 없습니다.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>LLM Analysis History</h2>
+  {% for item in analyses %}
+  <article class="card">
+    <p class="muted">{{ item.created_at }} · {{ item.model }} · {{ item.status }}</p>
+    <pre>{{ item.summary }}</pre>
+  </article>
+  {% else %}
+  <p class="muted">저장된 분석 이력이 없습니다.</p>
+  {% endfor %}
+</section>
+{% endblock %}

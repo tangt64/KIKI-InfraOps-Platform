@@ -1,0 +1,16 @@
+.git
+.venv
+.venv-linux
+.venv-*
+artifacts
+docs/screenshots
+.env
+.env.*
+data
+models
+outputs
+backups
+__pycache__
+*.pyc
+*.gguf
+inventories/**/vault.yml

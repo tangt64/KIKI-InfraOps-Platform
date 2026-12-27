@@ -1,0 +1,76 @@
+name: kiki-ops
+services:
+  llama:
+    image: ${LLAMA_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-b9445}
+    command:
+      - --model
+      - /models/${LLAMA_MODEL_FILE:?Set LLAMA_MODEL_FILE to a downloaded GGUF filename}
+      - --alias
+      - kiki-ops
+      - --host
+      - 0.0.0.0
+      - --port
+      - '8080'
+      - --ctx-size
+      - '${LLAMA_CONTEXT:-8192}'
+      - --n-gpu-layers
+      - '${LLAMA_GPU_LAYERS:-0}'
+    volumes:
+      - type: bind
+        source: ${LLAMA_MODEL_DIR:-./models}
+        target: /models
+        read_only: true
+        bind:
+          create_host_path: false
+    ports:
+      - '127.0.0.1:${LLAMA_PORT:-8080}:8080'
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+
+  app:
+    build:
+      context: .
+      dockerfile: Containerfile
+    command: [python, -m, uvicorn, 'app.main:app', --host, 0.0.0.0, --port, '8000']
+    environment:
+      APP_NAME: KIKI OPS
+      APP_PORT: '8000'
+      APP_DEBUG: 'false'
+      DATABASE_URL: sqlite:////app/data/platform.db
+      DATA_DIR: /app/data
+      AUTO_CREATE_SCHEMA: 'true'
+      PLATFORM_REQUIRE_AUTH: 'true'
+      PLATFORM_ADMIN_USERS: ${KIKI_ADMIN_USER:?Set KIKI_ADMIN_USER before starting}
+      PLATFORM_OPERATOR_USERS: ${KIKI_OPERATOR_USERS:-}
+      SECRET_KEY: ${KIKI_SECRET_KEY:?Set a random KIKI_SECRET_KEY before starting}
+      CSRF_COOKIE_SECURE: 'false'
+      KIKI_WEB_COOKIE_SECURE: 'false'
+      LLM_BASE_URL: http://llama:8080/v1
+      LLM_API_KEY: local-only
+      LLM_MODEL: kiki-ops
+      KIKI_UPSTREAM_LLM_BASE_URL: http://llama:8080
+      KIKI_LLM_MODEL: kiki-ops
+      KIKI_AGENT_BASE_URL: http://127.0.0.1:8000
+      KIKI_LOGOPS_BASE_URL: http://127.0.0.1:8000
+      KIKI_AGENT_DB_PATH: /app/data/kiki_agent.db
+      WORK_DIR: /app/data/agent-work
+      ANSIBLE_EXECUTION_MODE: native
+    volumes:
+      - kiki-data:/app/data
+    ports:
+      - '127.0.0.1:${KIKI_PORT:-8000}:8000'
+    depends_on:
+      llama:
+        condition: service_started
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    restart: unless-stopped
+volumes:
+  kiki-data:
+    # Preserve the original volume when the Compose project name changes.
+    name: ${KIKI_OPS_DATA_VOLUME:-kiki-local_kiki-data}

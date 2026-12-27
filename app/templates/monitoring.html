@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}모니터링 | KIKI OPS{% endblock %}
+{% block content %}
+{% from "agent_icons.html" import icon %}
+<link rel="stylesheet" href="/static/monitoring.css?v=20260911">
+<section id="monitor-app" data-manage="{{ 'true' if can_manage else 'false' }}" data-run="{{ 'true' if can_run else 'false' }}">
+  <header class="monitor-heading">
+    <div><h1>{{ icon('search') }} 모니터링 에이전트</h1><p>일반 Linux 서버 · 상태 관측 → SLM 도구 선택 → 필요 시 로그 조회 → 진단</p></div>
+    <button type="button" id="monitor-refresh">새로고침</button>
+  </header>
+  <p id="monitor-worker" role="status">워커 확인 중</p>
+  <details class="monitor-help"><summary>처음 사용하는 방법 · 권한과 제한</summary>
+    <ol><li><a href="/nodes">서버 목록</a>에서 대상을 등록·동기화합니다.</li>
+    <li>실행 계정의 SSH 기본 키와 검증된 known_hosts를 구성합니다. 대상에 python3·systemd·journalctl이 필요합니다.</li>
+    <li>웹과 동일한 환경에서 <code>python -m app.monitor_worker</code>를 실행합니다.</li>
+    <li>관리자가 감시 설정을 저장하거나 운영자가 ‘한 번 관측’을 요청합니다.</li></ol>
+    <p>비밀번호는 저장하지 않습니다. 서버 변경·재시작은 실행하지 않습니다. SLM에는 마스킹된 상태와 로그가 전달됩니다.
+    주기 감시 중지는 다음 실행을 막으며 진행 중인 읽기 요청은 완료될 수 있습니다. 단일 관측의 ‘정상’은 서비스 전체의 정상 보장이 아닙니다.</p>
+  </details>
+  <div id="monitor-summary" class="monitor-summary" aria-label="상태 요약"></div>
+  <p id="monitor-message" role="status" aria-live="polite"></p>
+  <div id="monitor-targets" class="monitor-targets"></div>
+  <section id="monitor-history" hidden><h2>관측 근거·실행 이력</h2><div id="monitor-runs"></div></section>
+</section>
+{% endblock %}
+{% block scripts %}
+{{ super() }}
+<script src="/static/monitoring.js?v=20260911"></script>
+{% endblock %}

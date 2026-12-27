@@ -1,0 +1,32 @@
+FROM docker.io/library/golang:1.25-bookworm AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY cmd/server ./cmd/server
+COPY internal ./internal
+RUN CGO_ENABLED=0 go build -trimpath -o /out/kiki-ops ./cmd/server
+
+FROM docker.io/library/python:3.11-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 HF_HOME=/app/data/hf-cache \
+    KIKI_GO_STANDALONE=true KIKI_GO_ADDR=0.0.0.0:8000 DATA_DIR=/app/data
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends openssh-client sshpass curl git && rm -rf /var/lib/apt/lists/*
+ARG KUBECTL_VERSION=v1.36.5
+RUN set -eu; arch="$(dpkg --print-architecture)"; curl -fsSL "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/${arch}/kubectl" -o /tmp/kubectl; curl -fsSL "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/${arch}/kubectl.sha256" -o /tmp/kubectl.sha256; cd /tmp; printf "%s  kubectl\n" "$(cat kubectl.sha256)" | sha256sum -c -; install -m 0755 kubectl /usr/local/bin/kubectl; rm kubectl kubectl.sha256
+ARG TORCH_INDEX_URL=https://download.pytorch.org/whl/cpu
+RUN pip install --no-cache-dir --index-url "${TORCH_INDEX_URL}" torch
+RUN pip install --no-cache-dir ansible-core ansible-lint sentence-transformers==5.1.2 pydantic==2.11.3 pydantic-settings==2.8.1 python-openstackclient
+COPY --from=build /out/kiki-ops /usr/local/bin/kiki-ops
+COPY app/static ./app/static
+COPY app/templates ./app/templates
+COPY app/core/config.py ./app/core/config.py
+COPY app/services/embedding_service.py app/services/log_redactor.py ./app/services/
+COPY scripts/embed_query.py scripts/build_log_vector_index.py ./scripts/
+COPY web/templates ./web/templates
+COPY apps/kiki-infra-agent/Containers/kiki-web/templates ./apps/kiki-infra-agent/Containers/kiki-web/templates
+COPY apps/kiki-infra-agent/Containers/kiki-web/static ./apps/kiki-infra-agent/Containers/kiki-web/static
+COPY playbooks ./playbooks
+COPY inventories ./inventories
+COPY scripts/start_go.sh ./scripts/start_go.sh
+EXPOSE 8000
+CMD ["bash", "scripts/start_go.sh"]

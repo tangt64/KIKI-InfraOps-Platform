@@ -1,0 +1,81 @@
+---
+- name: Collect structured VM status snapshots
+  hosts: "{{ target_hosts | default('all') }}"
+  become: true
+  gather_facts: true
+  vars:
+    controller_job_dir: "{{ playbook_dir }}/../data/jobs/manual"
+    node_status_dir: "{{ controller_job_dir }}/node-status"
+
+  pre_tasks:
+    - name: Create controller status directory
+      ansible.builtin.file:
+        path: "{{ node_status_dir }}"
+        state: directory
+        mode: "0750"
+      delegate_to: localhost
+      become: false
+      run_once: true
+
+  tasks:
+    - name: Collect service facts
+      ansible.builtin.service_facts:
+      failed_when: false
+
+    - name: Read failed systemd services
+      ansible.builtin.command:
+        argv:
+          - systemctl
+          - --failed
+          - --no-legend
+          - --no-pager
+          - --plain
+      register: failed_systemd_services
+      changed_when: false
+      failed_when: false
+
+    - name: Read load averages
+      ansible.builtin.command:
+        argv: [cat, /proc/loadavg]
+      register: load_average
+      changed_when: false
+      failed_when: false
+
+    - name: Save structured host snapshot on controller
+      ansible.builtin.copy:
+        dest: "{{ node_status_dir }}/{{ inventory_hostname }}.json"
+        mode: "0640"
+        content: >-
+          {{
+            {
+              'schema_version': 1,
+              'host': inventory_hostname,
+              'ansible_host': ansible_host | default(inventory_hostname),
+              'collected_at': ansible_date_time.iso8601,
+              'os': {
+                'distribution': ansible_distribution,
+                'version': ansible_distribution_version,
+                'kernel': ansible_kernel,
+                'architecture': ansible_architecture
+              },
+              'uptime_seconds': ansible_uptime_seconds,
+              'cpu': {
+                'vcpus': ansible_processor_vcpus | default(ansible_processor_count),
+                'load_average_raw': load_average.stdout | default('')
+              },
+              'memory': {
+                'total_mb': ansible_memtotal_mb,
+                'free_mb': ansible_memfree_mb,
+                'available_mb': ansible_memory_mb.nocache.free | default(ansible_memfree_mb)
+              },
+              'network': {
+                'default_ipv4': ansible_default_ipv4 | default({}),
+                'interfaces': ansible_interfaces | default([])
+              },
+              'mounts': ansible_mounts | default([]),
+              'failed_services': failed_systemd_services.stdout_lines | default([]),
+              'services': ansible_facts.services | default({})
+            } | to_nice_json
+          }}
+      delegate_to: localhost
+      become: false

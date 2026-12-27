@@ -1,0 +1,23 @@
+[Unit]
+Description=KIKI runner heartbeat agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+DynamicUser=yes
+EnvironmentFile=/etc/kiki-ops/runner.env
+LoadCredential=runner-token:/etc/kiki-ops/runner-token
+ExecStart=/usr/local/bin/kiki-runner-agent
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=15
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

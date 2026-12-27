@@ -1,0 +1,17 @@
+{% from 'agent_icons.html' import icon %}
+{% set participants = {
+ 'monitoring': [('logs','SSH 상태·저널 · 도구'),('search','모니터링 · AI'),('shield','도구 제한 · 규칙')],
+ 'main': [('code','자동화 설계 · AI'),('shield','검증·승인 · 규칙'),('terminal','Ansible · 도구')],
+ 'jobs': [('shield','검증·승인 · 규칙'),('terminal','Ansible·SSH · 도구'),('logs','실행 로그 · 도구')],
+ 'rag': [('logs','증거 수집 · 도구'),('search','장애 분석 · AI'),('shield','진단 검토 · AI'),('code','수정안 · AI')],
+ 'nodes': [('logs','상태 수집 · 도구'),('search','VM 분석 · AI')],
+ 'prompt': [('message','대화 안내 · AI')],
+ 'console': [('cloud','연결 상태 · 도구'),('route','조회 도구 선택 · AI')],
+ 'terminal': [('terminal','허용 명령 · 도구'),('shield','권한 확인 · 규칙')]
+} %}
+{% if active_page in participants %}
+<aside class="agent-strip" aria-label="이 메뉴의 에이전트·도구·규칙">
+<span>에이전트·도구·규칙</span>{% for glyph, label in participants[active_page] %}<a href="/agents">{{ icon(glyph) }}{{ label }}</a>{% endfor %}
+<small>역할 안내 · 실행 상태가 아닙니다</small>
+</aside>
+{% endif %}

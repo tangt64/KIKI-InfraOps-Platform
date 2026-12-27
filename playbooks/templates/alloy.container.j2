@@ -1,0 +1,28 @@
+[Unit]
+Description=KIKI Grafana Alloy log collector
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image={{ alloy_image }}
+ContainerName=kiki-alloy
+Network=host
+SecurityLabelDisable=true
+Volume=/etc/kiki-observability/config.alloy:/etc/alloy/config.alloy:ro,Z
+Volume=/var/lib/kiki-alloy:/var/lib/alloy:Z
+Volume=/var/log:/var/log:ro,rslave
+{% if persistent_journal.stat.exists | default(false) %}
+Volume=/var/log/journal:/var/log/journal:ro,rslave
+{% endif %}
+{% if runtime_journal.stat.exists | default(false) %}
+Volume=/run/log/journal:/run/log/journal:ro,rslave
+{% endif %}
+Exec=run --server.http.listen-addr=127.0.0.1:12345 --storage.path=/var/lib/alloy /etc/alloy/config.alloy
+
+[Service]
+Restart=always
+RestartSec=10
+TimeoutStartSec=180
+
+[Install]
+WantedBy=multi-user.target

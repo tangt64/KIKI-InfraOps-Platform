@@ -1,0 +1,13 @@
+#schedule-calendar{margin:16px 0;padding:14px;border:1px solid var(--border,#d9e2ef);border-radius:10px}
+#schedule-calendar summary{cursor:pointer;font-weight:650}
+#schedule-calendar .cal-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0}
+#schedule-calendar select{width:auto;max-width:100%;margin-left:auto}
+#cal-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+#cal-days button{display:grid;justify-items:center;align-content:center;gap:4px;padding:4px 0;min-height:60px;background:transparent;color:inherit;border:1px solid transparent;box-shadow:none}
+#cal-days button:hover,#cal-days button[aria-pressed=true]{border-color:#3976cd;background:#3976cd18}
+#cal-days button[aria-current=date]{font-weight:800;text-decoration:underline}
+#cal-days small{font-size:12px;min-height:16px;background:#1687791a;border-radius:6px;padding:0 4px;max-width:100%;overflow-wrap:anywhere}
+#cal-days small:empty{background:none}
+#cal-agenda{margin-top:14px;overflow-wrap:anywhere}
+#cal-agenda p{margin:6px 0}
+@media(max-width:600px){#schedule-calendar{padding:6px}#cal-days{gap:1px}#cal-days button{min-width:0}#cal-days small{font-size:10px;padding:0}}

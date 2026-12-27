@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block title %}설정 | KIKI OPS{% endblock %}
+{% block main_class %}advanced-page{% endblock %}
+{% block content %}
+<section class="panel">
+  <div class="section-head">
+    <div>
+      <p class="eyebrow">Runtime Settings</p>
+      <h1>설정</h1>
+      <p class="muted">모델·인벤토리·권한·수집 설정을 관리합니다. 저장 전 대상과 변경 영향을 확인하세요.</p>
+    </div>
+  </div>
+  <form id="llm-settings-form" method="post" action="/settings/llm" class="stack-form">
+    <label>
+      LLM API 주소
+      <input type="url" name="base_url" value="{{ llm.base_url }}" placeholder="http://127.0.0.1:8080/v1" required />
+    </label>
+    <label>
+      모델 이름
+      <input type="text" name="model" value="{{ llm.model }}" placeholder="qwen2.5-coder" required />
+    </label>
+    <label>
+      API 키
+      <input type="password" name="api_key" value="" placeholder="{% if llm.api_key %}configured — leave blank to keep{% else %}API key{% endif %}" autocomplete="new-password" />
+    </label>
+    <div class="button-row left-align">
+      <button type="submit">모델 설정 저장</button>
+    </div>
+  </form>
+  <pre id="settings-result-box">{{ message or 'Current LLM settings loaded.' }}</pre>
+</section>
+
+<section class="panel">
+  <h2>시스템 프롬프트</h2>
+  <form id="prompt-settings-form" method="post" action="/settings/prompts" class="stack-form">
+    <label>
+      생성 지침
+      <textarea name="generation_system_prompt" rows="14" spellcheck="false">{{ prompts.generation_system_prompt }}</textarea>
+    </label>
+    <label>
+      수정안 지침
+      <textarea name="remediation_system_prompt" rows="14" spellcheck="false">{{ prompts.remediation_system_prompt }}</textarea>
+    </label>
+    <div class="button-row left-align">
+      <button type="submit">프롬프트 저장</button>
+    </div>
+  </form>
+  <pre id="prompt-settings-result-box">{{ message or 'Current system prompts loaded.' }}</pre>
+</section>
+
+<section class="panel">
+  <h2>인벤토리 편집</h2>
+  <form id="inventory-settings-form" class="stack-form">
+    <label>
+      Inventory
+      <select name="inventory"></select>
+    </label>
+    <label>
+      hosts.yml
+      <textarea name="content" rows="18" spellcheck="false" placeholder="all:&#10;  children:&#10;    web:&#10;      hosts:"></textarea>
+    </label>
+    <div class="button-row left-align">
+      <button type="submit">인벤토리 저장</button>
+    </div>
+  </form>
+  <pre id="inventory-settings-result-box">Select an inventory to edit hosts.yml.</pre>
+</section>
+
+<section class="panel">
+  <h2>VM 호스트 등록</h2>
+  <p class="muted">비밀번호와 개인키는 입력하지 않습니다. Vault 또는 외부 Secret Manager를 사용하세요.</p>
+  <form id="inventory-host-form" class="stack-form">
+    <div class="form-grid">
+      <label>Inventory<input name="inventory" value="{{ inventories[0] if inventories else 'prod' }}" required /></label>
+      <label>Group<input name="group" value="all" required /></label>
+      <label>Hostname<input name="hostname" required /></label>
+      <label>Address<input name="ansible_host" required /></label>
+      <label>SSH Port<input name="ansible_port" type="number" value="22" min="1" max="65535" /></label>
+      <label>SSH User<input name="ansible_user" /></label>
+      <label>Exporter Target<input name="node_exporter_target" placeholder="defaults to Address" /></label>
+      <label>Exporter Port<input name="node_exporter_port" type="number" value="9100" min="1" max="65535" /></label>
+      <label><input name="monitoring_enabled" type="checkbox" checked /> Monitoring enabled</label>
+    </div>
+    <button type="submit">VM 호스트 저장</button>
+  </form>
+  <pre id="inventory-host-result-box">구조화된 VM 정보를 입력할 수 있습니다.</pre>
+</section>
+
+<section class="panel">
+  <h2>사용자 권한</h2>
+  <p class="muted">관리자만 사용자별 admin/operator/viewer 역할을 변경할 수 있습니다.</p>
+  <form id="role-settings-form" class="stack-form">
+    <div class="form-grid">
+      <label>
+        Username
+        <input type="text" name="username" maxlength="128" required />
+      </label>
+      <label>
+        Role
+        <select name="role">
+          <option value="viewer">viewer</option>
+          <option value="operator">operator</option>
+          <option value="admin">admin</option>
+        </select>
+      </label>
+    </div>
+    <div class="button-row left-align">
+      <button type="submit">권한 저장</button>
+      <button type="button" class="secondary" data-role-refresh>새로고침</button>
+    </div>
+  </form>
+  <pre id="role-settings-result-box">Role assignments are loading.</pre>
+</section>
+
+<section class="panel" id="team-panel" hidden>
+  <h2>인벤토리별 팀 권한</h2>
+  <p>플랫폼 역할에 팀 권한을 추가로 적용합니다. 여러 팀에 속하면 각 팀의 권한을 합산합니다.</p>
+  <p id="team-message" role="status"></p>
+  <form id="team-form" class="stack-form">
+    <fieldset id="team-editor" disabled>
+      <label><input id="team-enabled" type="checkbox"> 팀 정책 적용</label>
+      <p>활성화하면 목록에 없는 사용자와 작업을 차단하고 직접 YAML 실행을 제한합니다.</p>
+      <div id="team-list"></div>
+      <button type="button" id="team-add">팀 추가</button>
+      <button type="submit">팀 권한 저장</button>
+    </fieldset>
+  </form>
+</section>
+<script defer src="/static/team-settings.js?v=1"></script>
+<section class="panel">
+  <h2>수집 일정</h2>
+  <form id="collection-settings-form" class="stack-form">
+    <label><input name="enabled" type="checkbox" checked /> Periodic collection enabled</label>
+    <div class="form-grid">
+      <label>Targets<input name="targets" placeholder="prod:all,lab:web" required /></label>
+      <label>Interval seconds<input name="interval_seconds" type="number" min="60" max="86400" /></label>
+      <label>Queue poll seconds<input name="queue_poll_seconds" type="number" min="1" max="300" /></label>
+      <label>Retention days<input name="retention_days" type="number" min="1" max="3650" /></label>
+    </div>
+    <button type="submit">수집 일정 저장</button>
+  </form>
+  <pre id="collection-settings-result-box">Collection settings are loading.</pre>
+</section>
+<section class="panel" id="webhook-panel" hidden>
+  <h2>작업 및 예약 알림</h2>
+  <p id="webhook-state" role="status"></p>
+  <button type="button" id="webhook-refresh">전송 상태 새로고침</button>
+</section>
+<script defer src="/static/webhook-status.js?v=3"></script>
+<section class="panel" id="audit-panel" hidden>
+  <h2>감사 로그</h2>
+  <p class="muted">현지 시각 기준으로 검색합니다. 입력한 항목은 정확히 일치해야 합니다. CSV는 UTC 기준으로 최대 5,000건까지 저장합니다.</p>
+  <form id="audit-filter">
+    <div class="form-grid">
+      <label>시작일<input type="date" name="from"></label>
+      <label>종료일<input type="date" name="until"></label>
+      <label>사용자<input name="username" maxlength="128" autocomplete="off"></label>
+      <label>동작<input name="action" placeholder="job.approve"></label>
+      <label>대상<input name="target" placeholder="lab"></label>
+      <label>작업 ID<input name="job_id" placeholder="job-…"></label>
+      <label>상태<input name="status" placeholder="denied"></label>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 12px">
+      <button type="submit">검색</button>
+      <button type="reset">초기화</button>
+      <button type="button" id="audit-export">CSV 다운로드</button>
+    </div>
+  </form>
+  <p role="status" id="audit-status"></p>
+  <div class="table-wrap"><table><thead><tr><th>시각</th><th>사용자</th><th>동작</th><th>대상</th><th>작업 ID</th><th>상태</th></tr></thead><tbody id="audit-items"></tbody></table></div>
+  <button type="button" id="audit-more" hidden>이전 기록 더 보기</button>
+</section>
+<script defer src="/static/audit.js?v=1"></script>
+{% endblock %}

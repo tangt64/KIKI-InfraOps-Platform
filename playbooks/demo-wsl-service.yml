@@ -1,0 +1,92 @@
+---
+- name: Deploy and verify a lab-only systemd health demo
+  hosts: wsl_lab
+  gather_facts: true
+  become: false
+  pre_tasks:
+    - name: Guard against running on another machine
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname == 'kiki-lab'
+          - ansible_hostname == 'kiki-lab'
+          - ansible_host == '127.0.0.1'
+          - ansible_port | int == 22222
+          - ansible_service_mgr == 'systemd'
+  tasks:
+    - name: Create the demo application directory
+      ansible.builtin.file:
+        path: /opt/kiki-lab-demo
+        state: directory
+        mode: '0755'
+    - name: Install a small health reporter
+      ansible.builtin.copy:
+        dest: /opt/kiki-lab-demo/health.py
+        mode: '0644'
+        content: |
+          import json
+          import platform
+          import shutil
+
+          disk = shutil.disk_usage('/')
+          print(json.dumps({
+              'application': 'KIKI OPS lab demo',
+              'status': 'ok',
+              'hostname': platform.node(),
+              'disk_free_mb': disk.free // (1024 * 1024),
+          }), flush=True)
+      notify: Restart demo
+    - name: Install an unprivileged one-shot service
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/kiki-lab-demo.service
+        mode: '0644'
+        content: |
+          [Unit]
+          Description=KIKI OPS isolated lab health demo
+          [Service]
+          Type=oneshot
+          RemainAfterExit=yes
+          DynamicUser=yes
+          ExecStart=/usr/bin/python3 /opt/kiki-lab-demo/health.py
+          StandardOutput=journal
+          StandardError=journal
+          SyslogIdentifier=kiki-lab-demo
+          NoNewPrivileges=yes
+          ProtectSystem=strict
+          ProtectHome=yes
+          PrivateTmp=yes
+          PrivateNetwork=yes
+      notify: Restart demo
+    - name: Apply pending service changes
+      ansible.builtin.meta: flush_handlers
+    - name: Ensure the service is active without enabling boot startup
+      ansible.builtin.systemd:
+        name: kiki-lab-demo.service
+        state: started
+      when: not ansible_check_mode
+    - name: Verify the service state
+      ansible.builtin.command: systemctl is-active kiki-lab-demo.service
+      changed_when: false
+      when: not ansible_check_mode
+    - name: Read the last health report from journald
+      ansible.builtin.command:
+        argv: [journalctl, -t, kiki-lab-demo, -n, '1', --no-pager, -o, cat]
+      register: demo_journal
+      changed_when: false
+      when: not ansible_check_mode
+    - name: Verify the reported result
+      ansible.builtin.assert:
+        that:
+          - (demo_journal.stdout | from_json).status == 'ok'
+          - (demo_journal.stdout | from_json).hostname == 'kiki-lab'
+      when: not ansible_check_mode
+    - name: Display the health report
+      ansible.builtin.debug:
+        var: demo_journal.stdout
+      when: not ansible_check_mode
+  handlers:
+    - name: Restart demo
+      ansible.builtin.systemd:
+        name: kiki-lab-demo.service
+        daemon_reload: true
+        state: restarted
+      when: not ansible_check_mode
