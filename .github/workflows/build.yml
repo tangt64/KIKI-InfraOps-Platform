@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -25,7 +25,7 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           "$RUNNER_TEMP/gitleaks" git --log-opts=--all --redact=100 .
           "$RUNNER_TEMP/gitleaks" dir --redact=100 .
-      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       - name: Test Go, web and backup manager
@@ -39,20 +39,24 @@ jobs:
       - name: Build Linux amd64 and scan package
         run: |
           set -eo pipefail
-          if [[ "$GITHUB_REF_TYPE" == tag ]]; then test "$GITHUB_REF_NAME" = v1.0.0; fi
-          bash scripts/build_release.sh 1.0.0 "$RUNNER_TEMP/kiki-ops-1.0.0"
+          version=1.0.0
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+            version="${GITHUB_REF_NAME#v}"
+          fi
+          bash scripts/build_release.sh "$version" "$RUNNER_TEMP/kiki-ops-${version}"
           cd "$RUNNER_TEMP"
-          ./gitleaks dir --redact=100 kiki-ops-1.0.0
+          ./gitleaks dir --redact=100 kiki-ops-${version}
           mkdir strings-out
-          for f in kiki-ops-1.0.0/bin/*; do strings -n 8 "$f" > "strings-out/$(basename "$f").txt"; done
+          for f in kiki-ops-${version}/bin/*; do strings -n 8 "$f" > "strings-out/$(basename "$f").txt"; done
           ./gitleaks dir --redact=100 strings-out
           mkdir dist
-          tar czf dist/kiki-ops-linux-amd64-1.0.0.tar.gz kiki-ops-1.0.0
-          git -C "$GITHUB_WORKSPACE" archive --format=tar.gz --prefix=kiki-ops-source-1.0.0/ -o "$RUNNER_TEMP/dist/kiki-ops-source-1.0.0.tar.gz" HEAD
+          tar czf dist/kiki-ops-linux-amd64-${version}.tar.gz kiki-ops-${version}
+          git -C "$GITHUB_WORKSPACE" archive --format=tar.gz --prefix=kiki-ops-source-${version}/ -o "$RUNNER_TEMP/dist/kiki-ops-source-${version}.tar.gz" HEAD
           cd dist
           for f in *.tar.gz; do sha256sum "$f" > "$f.sha256"; done
           sha256sum -c *.sha256
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: kiki-ops-release
           path: ${{ runner.temp }}/dist/
