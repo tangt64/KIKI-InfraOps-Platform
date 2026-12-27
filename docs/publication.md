@@ -15,3 +15,9 @@ GitHub main is the public distribution branch. Review work privately and promote
 
 The publisher scans new revisions for secrets and disallowed files before pushing. It stops on scan errors or divergent history. GitHub Actions builds and tests the published revision. Other branches, tags, issues and attachments are excluded from automatic synchronization. Version tags and official releases are reviewed separately.
 
+
+## 게시 주기 / Publication interval
+
+전용 Linux Runner가 5분마다 공개 대상 브랜치를 확인합니다. 게시가 지연되면 원격 브랜치의 커밋과 검사 결과를 먼저 확인하세요. 연결이 복구되면 다음 주기에 다시 검사합니다. 공개 저장소로 직접 푸시하거나 강제 푸시하지 마세요.
+
+A dedicated Linux runner checks the release branch every five minutes. After an outage, it rechecks pending revisions on the next cycle. Compare the two branch tips and review the gate result before retrying. Do not push directly or force-push to the public repository.
