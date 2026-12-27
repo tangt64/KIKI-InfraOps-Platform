@@ -1,0 +1,36 @@
+name: KIKI OPS 사용 의견 / Feedback
+description: 설치, 작업 작성, 승인, 실행, 장애 분석에서 겪은 문제나 개선점
+title: "[Feedback] "
+body:
+  - type: markdown
+    attributes:
+      value: "공개 게시물입니다. 보안 취약점, 비밀번호, IP, 계정, 인벤토리, 원본 로그는 올리지 마세요."
+  - type: input
+    id: version
+    attributes:
+      label: 버전 및 사용 환경 / Version and environment
+      placeholder: v1.0.0, Linux amd64, Web / CLI
+    validations:
+      required: true
+  - type: dropdown
+    id: stage
+    attributes:
+      label: 어느 단계인가요? / Step
+      options:
+        - 설치 및 업데이트
+        - AI 및 모듈 빌더
+        - 검증 및 승인
+        - Runner 및 실행
+        - 로그 및 진단
+        - 백업 및 복원
+        - 기타
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: 기대한 결과와 실제 결과 / Expected and actual outcome
+      description: "민감정보 없이 재현 순서, 불편한 점과 원하는 개선을 알려주세요."
+    validations:
+      required: true
+
