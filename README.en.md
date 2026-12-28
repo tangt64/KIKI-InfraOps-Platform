@@ -1,14 +1,14 @@
+<p align="center"><img src="app/static/kiki-ops.svg" width="88" height="88" alt="KIKI OPS"></p>
+
 # KIKI OPS
 
-[한국어](README.md) · **English**
+[한국어](README.md) · **English** · [Website](https://www.dustbox.kr/kiki-ops/) · [Admin guide](docs/admin-guide.en.md) · [Go CLI (Korean)](docs/go-cli.md)
 
-[v1.0.0 release notes](docs/releases/v1.0.0.en.md) · [한국어 릴리스 노트](docs/releases/v1.0.0.ko.md) · [License scope](NOTICE.md)
-
-Original KIKI OPS code and docs are [MIT licensed](LICENSE). KIKI Infra Agent retains [GPL-3.0-or-later](apps/kiki-infra-agent/LICENSE).
+[![Build main](https://github.com/tangt64/KIKI-InfraOps-Platform/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/tangt64/KIKI-InfraOps-Platform/actions/workflows/build.yml) · [v1.1.0-beta.2](https://github.com/tangt64/KIKI-InfraOps-Platform/releases/tag/v1.1.0-beta.2) · [Stable v1.0.0](https://github.com/tangt64/KIKI-InfraOps-Platform/releases/tag/v1.0.0)
 
 KIKI OPS is a web console and Go CLI for building, reviewing and running Ansible playbooks. You can assemble modules visually, describe a task in Korean, or work through the CLI. Inspect the generated YAML and the target inventory before approving a run.
 
-[Administrator guide](docs/admin-guide.en.md) · [한국어 관리자 매뉴얼](docs/admin-guide.ko.md) · [CLI reference](docs/go-cli.md)
+> **Beta preview** — The new cat icon appears on the sign-in page, dashboard and browser tab in v1.1.0-beta.2. Check the installed version on the dashboard. Test this prerelease in an isolated environment before deployment.
 
 ## What you can do
 
@@ -22,10 +22,19 @@ KIKI OPS is a web console and Go CLI for building, reviewing and running Ansible
 
 Use a dedicated **non-root** account with a working systemd user manager. Install Python 3.9+, PostgreSQL server and client tools, and Ansible and ansible-lint for playbook execution. Building from source also requires Bash, GNU coreutils and Go 1.25.9+. The build includes the controller, CLI, SSH runner and heartbeat agent.
 
+The commands below verify the Linux AMD64 beta archive before installation.
+
 ```bash
-bash scripts/build_release.sh 1.0.0 ./release-v1
-python3 release-v1/kiki-admin install --pg-bin "$(pg_config --bindir)"
-python3 release-v1/kiki-admin status
+set -e
+base=https://github.com/tangt64/KIKI-InfraOps-Platform/releases/download/v1.1.0-beta.2
+file=kiki-ops-linux-amd64-1.1.0-beta.2.tar.gz
+curl -fLO "$base/$file"
+curl -fLO "$base/$file.sha256"
+sha256sum -c "$file.sha256"
+tar -xzf "$file"
+admin=./kiki-ops-1.1.0-beta.2/kiki-admin
+python3 "$admin" install --pg-bin "$(pg_config --bindir)"
+python3 "$admin" status
 ```
 
 Set the password for `opsadmin` when prompted. Open [the local console](http://127.0.0.1:8090/main). Install GnuPG 2.2 or later for maintenance. The installer creates a private PostgreSQL cluster, an empty inventory and a loopback-only listener. Self-registration is disabled. Use an HTTPS reverse proxy before offering remote access.
@@ -50,8 +59,8 @@ For your first job, add only a dedicated test host, select the ping module, revi
 
 ```bash
 export KIKI_BACKUP_KEY_FILE="$HOME/.kiki-backup-key"
-python3 release-v1/kiki-admin keygen  # once only
-python3 release-v1/kiki-admin backup
+python3 "$admin" keygen  # once only
+python3 "$admin" backup
 # From a newer, trusted release directory
 python3 release-new/kiki-admin update
 # Use the exact directory printed by backup
@@ -78,5 +87,8 @@ go vet ./...
 node --test tests/*.test.cjs
 ```
 
-Set `KIKI_TEST_POSTGRES_URL` to a dedicated test database to include the native workflow integration test. Never point destructive test fixtures at production. The existing Podman and Python workflows are documented in the [Korean README](README.md).
+Set `KIKI_TEST_POSTGRES_URL` to a dedicated test database to include the native workflow integration test. Never point destructive test fixtures at production. The Podman workflow is documented in the [Korean README](README.md).
 
+## License
+
+Original KIKI OPS code and docs are [MIT licensed](LICENSE). KIKI Infra Agent retains [GPL-3.0-or-later](apps/kiki-infra-agent/LICENSE). [License scope](NOTICE.md)
