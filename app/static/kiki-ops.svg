@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img">
+  <title>KIKI OPS</title>
+  <g stroke="#0b1532" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M65 117Q19 109 34 65" fill="none" stroke-width="18"/>
+    <path d="M65 117Q19 109 34 65" fill="none" stroke="#3b5082" stroke-width="7"/>
+    <g transform="translate(36 55) rotate(24)">
+      <rect x="-14" y="-18" width="28" height="33" rx="4" fill="#32dfbc"/>
+      <path d="M-7-12V-3M0-12V-3M7-12V-3" stroke="#ffdc41" stroke-width="4"/>
+    </g>
+    <path fill="#314375" d="M64 111Q51 94 61 64Q52 2 70 14L100 31Q128 24 156 31L186 14Q204 2 195 64Q205 94 192 111Z"/>
+    <path fill="#48f5d5" stroke-width="4" d="M70 52L67 26L89 40ZM186 52L189 26L167 40Z"/>
+    <rect x="70" y="46" width="116" height="53" rx="26" fill="#101b38"/>
+    <path stroke="#ffdf40" stroke-width="9" stroke-linecap="butt" d="M95 63v9m11-9v9m-11 2v9m11-9v9m44-20v9m11-9v9m-11 2v9m11-9v9"/>
+    <rect x="17" y="105" width="222" height="135" rx="27" fill="#e69a16"/>
+    <rect x="17" y="102" width="222" height="128" rx="26" fill="#ffce31"/>
+    <rect x="31" y="120" width="194" height="96" rx="16" fill="#172749"/>
+    <g fill="#435988" stroke-width="5">
+      <rect x="61" y="91" width="40" height="28" rx="14"/>
+      <rect x="155" y="91" width="40" height="28" rx="14"/>
+    </g>
+    <path d="M74 108v9m13-9v9m82-9v9m13-9v9" stroke-width="4"/>
+    <g fill="#4af7d6" stroke="#4af7d6">
+      <path d="M55 145H73L94 168 73 191H55M201 145H183L162 168 183 191H201" fill="none" stroke-width="7"/>
+      <rect x="46" y="136" width="18" height="18" rx="4"/>
+      <rect x="46" y="182" width="18" height="18" rx="4"/>
+      <rect x="192" y="136" width="18" height="18" rx="4"/>
+      <rect x="192" y="182" width="18" height="18" rx="4"/>
+    </g>
+    <circle cx="128" cy="168" r="36" fill="#05b79e" stroke="#4af7d6" stroke-width="5"/>
+    <path d="M109 168L122 181L147 154" stroke="#fff" stroke-width="10" fill="none"/>
+  </g>
+</svg>
