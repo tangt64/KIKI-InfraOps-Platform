@@ -1,5 +1,5 @@
 {{with .Dashboard}}
-<div class="dash-head"><div><h1>대시보드</h1><small>{{.Now}} UTC 기준</small></div><a class="new-job" href="/main">＋ 새 자동화 요청</a></div>
+<div class="dash-head"><div><h1>대시보드 <span style="display:inline-block;vertical-align:middle;font:600 13px/1.6 system-ui;letter-spacing:normal;color:#1555aa;background:#eaf2ff;padding:2px 9px;border-radius:6px">{{.Version}}</span></h1><small>{{.Now}} UTC 기준</small></div><a class="new-job" href="/main">＋ 새 자동화 요청</a></div>
 <div class="metrics">
   <a class="tile" href="/nodes"><span>전체 서버</span><strong>{{.Servers}}</strong>{{icon "server"}}</a>
   <a class="tile" href="/nodes"><span>정상 서버</span><strong>{{.Healthy}}</strong>{{icon "pulse"}}</a>

@@ -16,7 +16,7 @@ func (a *accounts) serveHealth(w http.ResponseWriter, r *http.Request) bool {
 		return true
 	case "/health/go":
 		info := map[string]string{"status": "ok", "service": "kiki-ops-go"}
-		if version := setting("KIKI_RELEASE", ""); version != "" {
+		if version := releaseVersion(); version != "" {
 			info["version"] = version
 		}
 		writeJSON(w, 200, info)

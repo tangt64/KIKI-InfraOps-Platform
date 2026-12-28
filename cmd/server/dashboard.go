@@ -14,6 +14,20 @@ type chartDay struct {
 	Success, Failed, Other, Total            int
 	SuccessHeight, FailedHeight, OtherHeight float64
 }
+// Embedded by the Linux release build.
+var buildVersion = "dev"
+
+func releaseVersion() string {
+	return strings.TrimPrefix(setting("KIKI_RELEASE", buildVersion), "v")
+}
+
+func (dashboardData) Version() string {
+	if v := releaseVersion(); v != "" && v != "dev" {
+		return "v" + v
+	}
+	return "dev"
+}
+
 type dashboardData struct {
 	Now                                       string
 	Days                                      int

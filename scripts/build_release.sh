@@ -7,12 +7,12 @@ out=${2:?missing output directory}
 mkdir -m 700 -- "$out"
 mkdir "$out/bin"
 export GOOS=linux CGO_ENABLED=0
-go build -trimpath -o "$out/bin/kiki-ops" ./cmd/server
+go build -trimpath -ldflags "-X main.buildVersion=$version" -o "$out/bin/kiki-ops" ./cmd/server
 go build -trimpath -o "$out/bin/kikiops" ./cmd/kikiops
 go build -trimpath -o "$out/bin/kiki-remote-run" ./cmd/remote-run
 go build -trimpath -o "$out/bin/kiki-runner-agent" ./cmd/runner-agent
 cp -r --parents app/static app/templates web/templates apps/kiki-infra-agent/Containers/kiki-web/{static,templates} playbooks app/core/config.py app/services/{embedding_service,log_redactor}.py scripts/{embed_query,build_log_vector_index}.py "$out"
-cp --parents README.md README.en.md LICENSE NOTICE.md LICENSES/*.txt apps/kiki-infra-agent/LICENSE docs/admin-guide.{ko,en}.md docs/go-cli.md docs/releases/v1.0.0.{ko,en}.md "$out"
+cp --parents README.md README.en.md LICENSE NOTICE.md LICENSES/*.txt apps/kiki-infra-agent/LICENSE docs/admin-guide.{ko,en}.md docs/go-cli.md docs/releases/*.md "$out"
 mkdir "$out/third-party"
 go list -deps -f '{{if .Module}}{{if not .Module.Main}}{{.Module.Path}} {{.Module.Version}} {{.Module.Dir}}{{end}}{{end}}' ./cmd/... | sort -u > "$out/.modules"
 while read -r module version_tag dir; do
