@@ -10,6 +10,8 @@ KIKI OPS is a web console and Go CLI for building, reviewing and running Ansible
 
 > **Beta preview** — The new cat icon appears on the sign-in page, dashboard and browser tab in v1.1.0-beta.2. Check the installed version on the dashboard. Test this prerelease in an isolated environment before deployment.
 
+![KIKI OPS v1.1.0-beta.2 dashboard after installation](https://github.com/tangt64/KIKI-InfraOps-Platform/releases/download/v1.1.0-beta.2/dashboard-v1.1.0-beta.2.png)
+
 ## What you can do
 
 - Build tasks from installed Ansible module documentation. The builder supports nested fields and lists of objects. AI suggestions depend on the configured model and available module documentation.

@@ -10,6 +10,8 @@ Ansible 작업을 한국어로 작성하고 검증·모의 실행·승인·실�
 
 > **베타 안내** — v1.1.0-beta.2에서는 로그인 화면과 대시보드, 브라우저 탭에 새 고양이 아이콘이 표시됩니다. 대시보드에서 설치 버전을 확인하세요. 운영 배포 전 별도 환경에서 테스트하세요.
 
+![KIKI OPS v1.1.0-beta.2 대시보드 · 설치 직후](https://github.com/tangt64/KIKI-InfraOps-Platform/releases/download/v1.1.0-beta.2/dashboard-v1.1.0-beta.2.png)
+
 ## 주요 기능
 
 - **작업 구성** — 러너의 Ansible 문서로 중첩 옵션과 반복 항목을 입력합니다. 한국어 요청으로 만든 초안은 모듈과 대상 호스트를 직접 확인하세요.
