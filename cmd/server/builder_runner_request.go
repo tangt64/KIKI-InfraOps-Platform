@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"unicode"
@@ -84,6 +85,20 @@ func runnerRequiredValueInRequest(args map[string]any, optionPath, request strin
 		key = key[:bracket]
 	}
 	return !ambiguousPathKind.MatchString(request) && runnerValueExplicit(runnerOptionValue(args, optionPath), key, request)
+}
+
+var runnerClarificationIntent = regexp.MustCompile(`미정|미지정|정하지\s*않|정해지지\s*않|먼저\s*(?:확인|물어)`)
+
+func runnerUnconfirmedOptions(args map[string]any, docs map[string]ansibleOptionDoc, request string) []string {
+	var unconfirmed []string
+	clarify := runnerClarificationIntent.MatchString(request)
+	for key, option := range docs {
+		if option.Required && (clarify || (key == "port" && option.Type == "int")) && !runnerRequiredValueInRequest(args, key, request) {
+			unconfirmed = append(unconfirmed, key)
+		}
+	}
+	sort.Strings(unconfirmed)
+	return unconfirmed
 }
 
 func runnerValueExplicit(value any, key, request string) bool {

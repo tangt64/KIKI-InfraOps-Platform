@@ -30,13 +30,19 @@ func TestRunnerRetryCorrectsSchemaValidPathInItsOwnTask(t *testing.T) {
 	if repeatedPathIntent(in.Request + " 유형이 맞는지 확인") {
 		t.Fatal("explicit runner module was overridden by the path fixture")
 	}
+	format := runnerOutputSchema([]string{id, id}, in.schema)
+	items := format["properties"].(map[string]any)["options"].(map[string]any)["items"].(map[string]any)
+	if items["properties"].(map[string]any)["entries"].(map[string]any)["type"] != "array" {
+		t.Fatal("repeated module lost its option schema", format)
+	}
 	calls := 0
 	_, draft, retries, err := planRunnerModules(in, []string{id, id}, func(prompt string) (string, error) {
 		calls++
 		if calls == 1 {
 			return `{"options":[{"entries":[{"path":"/tmp","enabled":true}]},{"entries":[{"path":"/var/log","enabled":"bad"}]}]}`, nil
 		}
-		if !strings.Contains(prompt, "Task 1: entries[0].path") || !strings.Contains(prompt, "Task 2:") {
+		if !strings.Contains(prompt, "Task 1: entries[0].path") || !strings.Contains(prompt, "Task 2: lab.check.entries_info.entries[0].enabled") ||
+			!strings.Contains(prompt, "The path fields in order are [\"/etc/hosts\"].") {
 			t.Fatal(prompt)
 		}
 		return `{"options":[{"entries":[{"path":"/etc/hosts","enabled":true}]},{"entries":[{"path":"/var/log","enabled":true}]}]}`, nil
@@ -50,13 +56,16 @@ func TestRunnerRetryCorrectsSchemaValidPathInItsOwnTask(t *testing.T) {
 func TestRunnerRetryOnlyAcceptsExplicitMissingRequiredValue(t *testing.T) {
 	const id = "lab.check.entries_info"
 	for _, test := range []struct {
-		request  string
-		wantYAML bool
+		request     string
+		wantYAML    bool
+		placeholder bool
 	}{
-		{"포트 443을 조회해줘", true},
-		{"포트를 조회해줘", false},
-		{"443초 안에 포트를 조회해줘", false},
-		{"포트 443 또는 80을 조회해줘", false},
+		{"포트 443을 조회해줘", true, false},
+		{"443번 포트를 조회해줘", true, false},
+		{"포트를 조회해줘", false, false},
+		{"443초 안에 포트를 조회해줘", false, false},
+		{"포트 443 또는 80을 조회해줘", false, false},
+		{"포트 번호를 아직 정하지 않았으니 먼저 물어봐줘", false, true},
 	} {
 		in := builderInput{Title: "조회", Group: "qa", Request: id + " " + test.request,
 			schema: func(string) (ansibleModuleSchema, error) {
@@ -68,9 +77,12 @@ func TestRunnerRetryOnlyAcceptsExplicitMissingRequiredValue(t *testing.T) {
 		_, draft, retries, err := planRunnerModules(in, []string{id}, func(prompt string) (string, error) {
 			calls++
 			if calls == 1 {
+				if test.placeholder {
+					return `{"options":[{"port":0}]}`, nil
+				}
 				return `{"options":[{}]}`, nil
 			}
-			if !strings.Contains(prompt, "port: required by runner") {
+			if !test.placeholder && !strings.Contains(prompt, "port: required by runner") {
 				t.Fatal(prompt)
 			}
 			return `{"options":[{"port":443}]}`, nil
