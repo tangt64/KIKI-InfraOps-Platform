@@ -29,6 +29,8 @@ type builderInput struct {
 	Blocks    []builderBlock `json:"blocks"`
 	Request   string         `json:"request,omitempty"`
 	Answer    string         `json:"answer,omitempty"`
+	KindDraft string         `json:"kind_draft,omitempty"`
+	owner     string
 	schema    func(string) (ansibleModuleSchema, error)
 }
 
@@ -300,6 +302,7 @@ func (a *accounts) serveBuilder(w http.ResponseWriter, r *http.Request) bool {
 	}
 	in.schema = builderSchemaLoader(r.Context())
 	if preview {
+		in.owner = user
 		serveBuilderPlan(w, r, in)
 		return true
 	}

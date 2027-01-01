@@ -221,9 +221,10 @@ func planRunnerModules(in builderInput, names []string, ask func(string) (string
 		if json.Valid([]byte(clean)) && decoder.Decode(&answer) == nil && len(answer.Options) == len(names) {
 			blocks := make([]builderBlock, len(names))
 			var problems []error
+			var questions []runnerKindQuestion
 			for i, name := range names {
 				priorProblems := len(problems)
-				args := answer.Options[i]
+				args := unwrapRunnerModuleOptions(answer.Options[i], name, docs[name])
 				if valid[i] != nil {
 					args = valid[i]
 				}
@@ -243,12 +244,22 @@ func planRunnerModules(in builderInput, names []string, ask func(string) (string
 				if pathErr != nil {
 					problems = append(problems, fmt.Errorf("Task %d: %w", i+1, pathErr))
 				}
+				var taskQuestions []runnerKindQuestion
+				if pathErr == nil {
+					taskQuestions = runnerMissingKinds(i, args, docs[name], scopes[i])
+					questions = append(questions, taskQuestions...)
+				}
 				issues, err := validateBuilderSchema(i, name, args, ansibleModuleSchema{Options: docs[name]})
 				if err != nil {
 					problems = append(problems, fmt.Errorf("Task %d: %w", i+1, err))
 					continue
 				}
+				hasOtherIssues := false
 				for _, field := range issues {
+					if slices.ContainsFunc(taskQuestions, func(q runnerKindQuestion) bool { return q.optionPath() == field.cause.option }) {
+						continue
+					}
+					hasOtherIssues = true
 					if strings.HasPrefix(field.cause.rule, "required by runner") {
 						if attempt == 0 {
 							missing[i] = append(missing[i], field)
@@ -262,10 +273,16 @@ func planRunnerModules(in builderInput, names []string, ask func(string) (string
 				// A model can supply a placeholder even when it was instructed to
 				// omit an unknown value. Check required ports and requests that
 				// explicitly say an input needs clarification before caching them.
-				if len(issues) == 0 {
+				if !hasOtherIssues {
 					unconfirmed := runnerUnconfirmedOptions(args, docs[name], scopes[i])
+					unconfirmed = slices.DeleteFunc(unconfirmed, func(key string) bool {
+						return slices.ContainsFunc(taskQuestions, func(q runnerKindQuestion) bool { return q.option == key })
+					})
 					for _, field := range missing[i] {
 						key := field.cause.option
+						if slices.ContainsFunc(taskQuestions, func(q runnerKindQuestion) bool { return q.optionPath() == key }) {
+							continue
+						}
 						if !slices.Contains(unconfirmed, key) && !runnerRequiredValueInRequest(args, key, scopes[i]) {
 							unconfirmed = append(unconfirmed, key)
 						}
@@ -276,12 +293,15 @@ func planRunnerModules(in builderInput, names []string, ask func(string) (string
 				}
 				blocks[i] = builderBlock{Module: name, Options: args}
 				// A schema-valid draft can still have the wrong paths for its task.
-				if attempt == 0 && len(problems) == priorProblems {
+				if attempt == 0 && len(problems) == priorProblems && len(taskQuestions) == 0 {
 					valid[i] = args
 				}
 			}
 			issue = errors.Join(problems...)
 			if issue == nil {
+				if len(questions) > 0 {
+					return nil, empty, attempt, &runnerKindClarification{blocks: blocks, questions: questions}
+				}
 				// Module identity and order come from the request, never model output.
 				in.Request = ""
 				in.Blocks = blocks
@@ -292,4 +312,17 @@ func planRunnerModules(in builderInput, names []string, ask func(string) (string
 		prompt = instruction + "\nCorrect the following problems using only the original request: " + issue.Error()
 	}
 	return nil, empty, 1, issue
+}
+
+// Unwrap only the module already assigned to this Task, and only when the
+// wrapper is the entire object. Normal schema and path checks still apply.
+func unwrapRunnerModuleOptions(args map[string]any, module string, docs map[string]ansibleOptionDoc) map[string]any {
+	if len(args) == 1 {
+		if _, isOption := docs[module]; !isOption {
+			if wrapped, ok := args[module].(map[string]any); ok {
+				return wrapped
+			}
+		}
+	}
+	return args
 }

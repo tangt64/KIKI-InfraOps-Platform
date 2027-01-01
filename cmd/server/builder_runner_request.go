@@ -84,7 +84,20 @@ func runnerRequiredValueInRequest(args map[string]any, optionPath, request strin
 	if bracket := strings.IndexByte(key, '['); bracket >= 0 {
 		key = key[:bracket]
 	}
-	return !ambiguousPathKind.MatchString(request) && runnerValueExplicit(runnerOptionValue(args, optionPath), key, request)
+	value := runnerOptionValue(args, optionPath)
+	if key == "kind" && strings.HasSuffix(optionPath, "].kind") {
+		listPath := strings.TrimSuffix(optionPath, "].kind")
+		if start := strings.LastIndexByte(listPath, '['); start >= 0 {
+			index, err := strconv.Atoi(listPath[start+1:])
+			clauses := runnerPathClauses(request, runnerRequestPaths(request))
+			if err == nil && index >= 0 && index < len(clauses) {
+				if kind := runnerExplicitKind(clauses[index]); kind != "" && value == kind {
+					return true
+				}
+			}
+		}
+	}
+	return !ambiguousPathKind.MatchString(request) && runnerValueExplicit(value, key, request)
 }
 
 var runnerClarificationIntent = regexp.MustCompile(`미정|미지정|정하지\s*않|정해지지\s*않|먼저\s*(?:확인|물어)`)

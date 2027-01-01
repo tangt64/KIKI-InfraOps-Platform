@@ -336,7 +336,7 @@ function restoreDraft(from, to, label) {
   if (aiStart.disabled || !from.length) return;
   to.push(snapshotDraft());
   blocks = from.pop().blocks;
-  pendingFind = undefined;
+  pendingInput = undefined;
   comparison.hidden = true;
   render();
   updateDraft();
@@ -352,7 +352,7 @@ for (const name of ['title','inventory','group_name']) form.elements[name].addEv
   historyButtons();
 });
 list.addEventListener('input', () => { future.length = 0; historyButtons(); });
-let pendingFind;
+let pendingInput;
 const revisions = document.getElementById('builder-revisions');
 const versionPanel = document.getElementById('builder-versions');
 const saveVersion = document.getElementById('builder-save');
@@ -510,7 +510,7 @@ loadVersion.onclick=async()=>{
     past.length=future.length=0;
     historyButtons();
     comparison.hidden=true;
-    pendingFind=undefined;
+    pendingInput=undefined;
     aiRequest.value='';
     aiRequest.placeholder=initialPlaceholder;
     form.elements.title.value=saved.title;
@@ -536,9 +536,11 @@ aiStart.addEventListener('click', async () => {
   }
   const fields = new FormData(form);
   const scope = [fields.get('title'), fields.get('inventory'), fields.get('group_name')];
-  if (pendingFind && scope.some((value, i) => pendingFind.scope[i] !== value)) pendingFind = undefined;
-  const answering = pendingFind && /^(?:task\s*\d|(?:작업\s*)?\d+번)/i.test(request);
-  if (!answering) pendingFind = undefined;
+  if (pendingInput && scope.some((value, i) => pendingInput.scope[i] !== value)) pendingInput = undefined;
+  const answering = pendingInput && (pendingInput.kindDraft
+    ? request.length <= 40 && !request.includes('\n')
+    : /^(?:task\s*\d|(?:작업\s*)?\d+번)/i.test(request));
+  if (!answering) pendingInput = undefined;
   cancelDraft();
   const previous = snapshotDraft();
   const append = !answering && request.match(/^마지막에\s+(.+?)\s*추가(?:해\s*줘|해\s*주세요)?[.!]?$/);
@@ -573,14 +575,15 @@ aiStart.addEventListener('click', async () => {
       headers: {'Content-Type': 'application/json', 'X-CSRF-Token': csrf},
       body: JSON.stringify({
         title: scope[0], inventory: scope[1], group: scope[2],
-        request: answering ? pendingFind.request : append ? append[1] : request,
+        request: answering ? pendingInput.request : append ? append[1] : request,
         answer: answering ? request : undefined,
+        kind_draft: answering ? pendingInput.kindDraft : undefined,
       }),
     });
     const plan = await response.json();
-    if (plan.needs_input === 'paths') {
+    if (plan.needs_input === 'paths' || plan.needs_input === 'kind') {
       if (plan.pending_request) {
-        pendingFind = {scope, request: plan.pending_request, original: answering ? pendingFind.original : request};
+        pendingInput = {scope, request: plan.pending_request, original: answering ? pendingInput.original : request, kindDraft: plan.kind_draft};
         selectAnswer = true;
       }
       link.hidden = true;
@@ -588,15 +591,20 @@ aiStart.addEventListener('click', async () => {
       status.textContent = '';
       if (selectAnswer) {
         aiRequest.value = '';
-        aiRequest.placeholder = '작업 번호와 경로를 입력하세요. 여러 답변은 쉼표로 구분할 수 있습니다.';
+        aiRequest.placeholder = plan.needs_input === 'kind' ? '확인할 종류만 입력하세요.' : '작업 번호와 경로를 입력하세요. 여러 답변은 쉼표로 구분할 수 있습니다.';
       }
       aiRequest.focus();
       return;
     }
+    if (plan.draft_expired) {
+      aiRequest.value = pendingInput.original;
+      aiRequest.placeholder = initialPlaceholder;
+      pendingInput = undefined;
+    }
     if (!response.ok) throw new Error(plan.detail || 'AI 조립 요청에 실패했습니다.');
-    if (answering) aiRequest.value = pendingFind.original;
+    if (answering) aiRequest.value = pendingInput.original;
     aiRequest.placeholder = initialPlaceholder;
-    pendingFind = undefined;
+    pendingInput = undefined;
     link.hidden = true;
     if (append && previous.blocks.length) {
       plan.blocks = previous.blocks.concat(plan.blocks);

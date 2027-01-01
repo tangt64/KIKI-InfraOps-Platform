@@ -28,6 +28,10 @@ func serveBuilderPlan(w http.ResponseWriter, r *http.Request, in builderInput) {
 		authError(w, 400, "작업 이름, 대상 그룹 및 자동화 요청을 확인하세요.")
 		return
 	}
+	if in.KindDraft != "" {
+		resumeRunnerKindDraft(w, in)
+		return
+	}
 	if in.Answer != "" {
 		resolved, err := applyFindPathAnswers(in.Request, in.Answer)
 		if err != nil {
@@ -79,6 +83,11 @@ func serveBuilderPlan(w http.ResponseWriter, r *http.Request, in builderInput) {
 		return
 	}
 	if err != nil {
+		var clarification *runnerKindClarification
+		if errors.As(err, &clarification) {
+			saveRunnerKindDraft(w, in, clarification, retries)
+			return
+		}
 		if errors.Is(err, errFindPathClarification) {
 			writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"detail": err.Error(), "needs_input": "paths"})
 			return
