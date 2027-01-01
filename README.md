@@ -6,13 +6,13 @@
 
 **한국어** · [English](README.en.md) · [공식 사이트](https://www.dustbox.kr/kiki-ops/) · [관리자 매뉴얼](docs/admin-guide.ko.md) · [Go CLI](docs/go-cli.md)
 
-[![Build main](https://github.com/tangt64/KIKI-InfraOps-Platform/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/tangt64/KIKI-InfraOps-Platform/actions/workflows/build.yml) · [v1.1.0-beta.4](https://github.com/tangt64/KIKI-InfraOps-Platform/releases/tag/v1.1.0-beta.4) · [안정 버전 v1.0.0](https://github.com/tangt64/KIKI-InfraOps-Platform/releases/tag/v1.0.0)
+[![Build main](https://github.com/tangt64/KIKI-InfraOps-Platform/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/tangt64/KIKI-InfraOps-Platform/actions/workflows/build.yml) · [v1.1.0-beta.5](https://github.com/tangt64/KIKI-InfraOps-Platform/releases/tag/v1.1.0-beta.5) · [안정 버전 v1.0.0](https://github.com/tangt64/KIKI-InfraOps-Platform/releases/tag/v1.0.0)
 
 Ansible 작업을 한국어로 작성하고 검증·모의 실행·승인·실행·로그 확인까지 한 화면에서 관리하는 운영 도구입니다. Go CLI에서도 같은 작업 이력과 권한 정책을 사용합니다.
 
-> **베타 안내** — v1.1.0-beta.4은 한국어 요청에서 Task별 경로를 분리하고, 러너 문서에 따라 중첩 옵션을 검증합니다. 필수값이 불명확하면 확인을 요청합니다. 운영 배포 전에 별도 환경에서 테스트하세요.
+> **베타 안내** — v1.1.0-beta.5은 혼합 모듈의 중첩 옵션을 자동 보정합니다. 파일 종류가 빠지면 정상 Task를 유지한 채 해당 종류만 확인합니다. 운영 배포 전에 별도 환경에서 테스트하세요.
 
-[Linux AMD64 설치 파일](https://github.com/tangt64/KIKI-InfraOps-Platform/releases/download/v1.1.0-beta.4/kiki-ops-linux-amd64-1.1.0-beta.4.tar.gz) · [SHA-256](https://github.com/tangt64/KIKI-InfraOps-Platform/releases/download/v1.1.0-beta.4/kiki-ops-linux-amd64-1.1.0-beta.4.tar.gz.sha256) · [릴리스 노트](docs/releases/v1.1.0-beta.4.ko.md)
+[Linux AMD64 설치 파일](https://github.com/tangt64/KIKI-InfraOps-Platform/releases/download/v1.1.0-beta.5/kiki-ops-linux-amd64-1.1.0-beta.5.tar.gz) · [SHA-256](https://github.com/tangt64/KIKI-InfraOps-Platform/releases/download/v1.1.0-beta.5/kiki-ops-linux-amd64-1.1.0-beta.5.tar.gz.sha256) · [릴리스 노트](docs/releases/v1.1.0-beta.5.ko.md)
 
 ## 주요 기능
 
@@ -29,13 +29,13 @@ Ansible 작업을 한국어로 작성하고 검증·모의 실행·승인·실�
 
 ```bash
 set -e
-base=https://github.com/tangt64/KIKI-InfraOps-Platform/releases/download/v1.1.0-beta.4
-file=kiki-ops-linux-amd64-1.1.0-beta.4.tar.gz
+base=https://github.com/tangt64/KIKI-InfraOps-Platform/releases/download/v1.1.0-beta.5
+file=kiki-ops-linux-amd64-1.1.0-beta.5.tar.gz
 curl -fLO "$base/$file"
 curl -fLO "$base/$file.sha256"
 sha256sum -c "$file.sha256"
 tar -xzf "$file"
-admin=./kiki-ops-1.1.0-beta.4/kiki-admin
+admin=./kiki-ops-1.1.0-beta.5/kiki-admin
 python3 "$admin" install --pg-bin "$(pg_config --bindir)"
 python3 "$admin" status
 ```

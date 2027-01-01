@@ -6,13 +6,13 @@
 
 [한국어](README.md) · **English** · [Website](https://www.dustbox.kr/kiki-ops/) · [Admin guide](docs/admin-guide.en.md) · [Go CLI (Korean)](docs/go-cli.md)
 
-[![Build main](https://github.com/tangt64/KIKI-InfraOps-Platform/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/tangt64/KIKI-InfraOps-Platform/actions/workflows/build.yml) · [v1.1.0-beta.4](https://github.com/tangt64/KIKI-InfraOps-Platform/releases/tag/v1.1.0-beta.4) · [Stable v1.0.0](https://github.com/tangt64/KIKI-InfraOps-Platform/releases/tag/v1.0.0)
+[![Build main](https://github.com/tangt64/KIKI-InfraOps-Platform/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/tangt64/KIKI-InfraOps-Platform/actions/workflows/build.yml) · [v1.1.0-beta.5](https://github.com/tangt64/KIKI-InfraOps-Platform/releases/tag/v1.1.0-beta.5) · [Stable v1.0.0](https://github.com/tangt64/KIKI-InfraOps-Platform/releases/tag/v1.0.0)
 
 KIKI OPS is a web console and Go CLI for building, reviewing and running Ansible playbooks. You can assemble modules visually, describe a task in Korean, or work through the CLI. Inspect the generated YAML and the target inventory before approving a run.
 
-> **Beta preview** — v1.1.0-beta.4 checks nested options against runner documentation, keeps paths assigned to their own tasks, and asks for clarification when a required value is unclear. Test this prerelease in an isolated environment before deployment.
+> **Beta preview** — v1.1.0-beta.5 repairs wrapped options in mixed-module requests and retains validated tasks when asking for a missing file type. Test this prerelease in an isolated environment before deployment.
 
-[Linux AMD64 installer](https://github.com/tangt64/KIKI-InfraOps-Platform/releases/download/v1.1.0-beta.4/kiki-ops-linux-amd64-1.1.0-beta.4.tar.gz) · [SHA-256](https://github.com/tangt64/KIKI-InfraOps-Platform/releases/download/v1.1.0-beta.4/kiki-ops-linux-amd64-1.1.0-beta.4.tar.gz.sha256) · [Release notes](docs/releases/v1.1.0-beta.4.en.md)
+[Linux AMD64 installer](https://github.com/tangt64/KIKI-InfraOps-Platform/releases/download/v1.1.0-beta.5/kiki-ops-linux-amd64-1.1.0-beta.5.tar.gz) · [SHA-256](https://github.com/tangt64/KIKI-InfraOps-Platform/releases/download/v1.1.0-beta.5/kiki-ops-linux-amd64-1.1.0-beta.5.tar.gz.sha256) · [Release notes](docs/releases/v1.1.0-beta.5.en.md)
 
 ## What you can do
 
@@ -30,13 +30,13 @@ The commands below verify the Linux AMD64 beta archive before installation.
 
 ```bash
 set -e
-base=https://github.com/tangt64/KIKI-InfraOps-Platform/releases/download/v1.1.0-beta.4
-file=kiki-ops-linux-amd64-1.1.0-beta.4.tar.gz
+base=https://github.com/tangt64/KIKI-InfraOps-Platform/releases/download/v1.1.0-beta.5
+file=kiki-ops-linux-amd64-1.1.0-beta.5.tar.gz
 curl -fLO "$base/$file"
 curl -fLO "$base/$file.sha256"
 sha256sum -c "$file.sha256"
 tar -xzf "$file"
-admin=./kiki-ops-1.1.0-beta.4/kiki-admin
+admin=./kiki-ops-1.1.0-beta.5/kiki-admin
 python3 "$admin" install --pg-bin "$(pg_config --bindir)"
 python3 "$admin" status
 ```
