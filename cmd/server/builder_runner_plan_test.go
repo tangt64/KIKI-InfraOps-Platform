@@ -17,6 +17,73 @@ func TestNarrowRunnerChoices(t *testing.T) {
 	}
 }
 
+func TestRunnerRetryCorrectsSchemaValidPathInItsOwnTask(t *testing.T) {
+	const id = "lab.check.entries_info"
+	in := builderInput{Title: "조회", Group: "qa", Request: id + " 첫 작업은 /etc/hosts, 이어서 " + id + " 두 번째 작업은 /var/log",
+		schema: func(string) (ansibleModuleSchema, error) {
+			return ansibleModuleSchema{Options: map[string]ansibleOptionDoc{
+				"entries": {Type: "list", Elements: "dict", Required: true, Suboptions: map[string]ansibleOptionDoc{
+					"path": {Type: "path", Required: true}, "enabled": {Type: "bool"},
+				}},
+			}}, nil
+		}}
+	if repeatedPathIntent(in.Request + " 유형이 맞는지 확인") {
+		t.Fatal("explicit runner module was overridden by the path fixture")
+	}
+	calls := 0
+	_, draft, retries, err := planRunnerModules(in, []string{id, id}, func(prompt string) (string, error) {
+		calls++
+		if calls == 1 {
+			return `{"options":[{"entries":[{"path":"/tmp","enabled":true}]},{"entries":[{"path":"/var/log","enabled":"bad"}]}]}`, nil
+		}
+		if !strings.Contains(prompt, "Task 1: entries[0].path") || !strings.Contains(prompt, "Task 2:") {
+			t.Fatal(prompt)
+		}
+		return `{"options":[{"entries":[{"path":"/etc/hosts","enabled":true}]},{"entries":[{"path":"/var/log","enabled":true}]}]}`, nil
+	})
+	first, second := strings.Index(draft.YAML, "/etc/hosts"), strings.Index(draft.YAML, "/var/log")
+	if err != nil || retries != 1 || first < 0 || second < first || strings.Contains(draft.YAML, "/tmp") {
+		t.Fatal(err, retries, draft.YAML)
+	}
+}
+
+func TestRunnerRetryOnlyAcceptsExplicitMissingRequiredValue(t *testing.T) {
+	const id = "lab.check.entries_info"
+	for _, test := range []struct {
+		request  string
+		wantYAML bool
+	}{
+		{"포트 443을 조회해줘", true},
+		{"포트를 조회해줘", false},
+		{"443초 안에 포트를 조회해줘", false},
+		{"포트 443 또는 80을 조회해줘", false},
+	} {
+		in := builderInput{Title: "조회", Group: "qa", Request: id + " " + test.request,
+			schema: func(string) (ansibleModuleSchema, error) {
+				return ansibleModuleSchema{Options: map[string]ansibleOptionDoc{
+					"port": {Type: "int", Required: true},
+				}}, nil
+			}}
+		calls := 0
+		_, draft, retries, err := planRunnerModules(in, []string{id}, func(prompt string) (string, error) {
+			calls++
+			if calls == 1 {
+				return `{"options":[{}]}`, nil
+			}
+			if !strings.Contains(prompt, "port: required by runner") {
+				t.Fatal(prompt)
+			}
+			return `{"options":[{"port":443}]}`, nil
+		})
+		if calls != 2 || retries != 1 || (err == nil) != test.wantYAML {
+			t.Fatal(test.request, calls, retries, err)
+		}
+		if test.wantYAML && !strings.Contains(draft.YAML, "port: 443") || !test.wantYAML && (draft.YAML != "" || !strings.Contains(err.Error(), "값을 요청에 명시")) {
+			t.Fatal(test.request, draft.YAML, err)
+		}
+	}
+}
+
 func TestRunnerDocumentPlan(t *testing.T) {
 	const id = "lab.check.entries_info"
 	input := builderInput{Title: "테스트", Group: "test", Request: id + " 목록 조회", schema: func(string) (ansibleModuleSchema, error) {

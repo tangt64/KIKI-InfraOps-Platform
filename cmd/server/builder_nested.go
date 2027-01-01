@@ -12,16 +12,20 @@ import (
 
 const pathInfoID = "kiki.formtest.path_info"
 
-var requestPath = regexp.MustCompile(`/[a-zA-Z0-9_./-]+`)
+// Consume punctuation that can belong to a Unix path, including + and a
+// trailing dot. The fixed fixture paths are compared without normalization.
+var requestPath = regexp.MustCompile(`/[^\s\p{Hangul}\p{Han}\p{Hiragana}\p{Katakana}“”‘’"'\x60,;，、()\[\]]*`)
 var requestKind = regexp.MustCompile(`디렉토리|디렉터리|폴더|일반\s*파일|파일|심(?:볼|벌)릭\s*링크`)
-var ambiguousPathKind = regexp.MustCompile(`아니|아닌|말고|제외|둘\s*다|또는|혹은|모르`)
+var pathKindPrefix = regexp.MustCompile(`^\s*[”’"'\x60)]?\s*(?:은|는|이|가|을|를)?\s*$`)
+var ambiguousPathKind = regexp.MustCompile(`아니|아닌|말고|제외|둘\s*다|또는|혹은|모르|(?:^|\s)안\s|않|금지|빼고|대신|[이인]거나`)
 
 func repeatedPathIntent(s string) bool {
 	if strings.Contains(s, pathInfoID) {
 		return true
 	}
-	return !explicitFindModule.MatchString(s) && len(requestPath.FindAllString(s, 2)) == 2 &&
-		(strings.Contains(s, "종류") || strings.Contains(s, "유형") || strings.Contains(s, "맞는지")) &&
+	return !explicitFindModule.MatchString(s) && !runnerID.MatchString(s) && len(requestPath.FindAllString(s, 2)) == 2 &&
+		(strings.Contains(s, "종류") || strings.Contains(s, "유형") || strings.Contains(s, "맞는지") ||
+			(requestKind.MatchString(s) && (strings.Contains(s, "인지") || strings.Contains(s, "은지") || strings.Contains(s, "이면")))) &&
 		(strings.Contains(s, "확인") || strings.Contains(s, "조회") || strings.Contains(s, "검사"))
 }
 
@@ -36,20 +40,21 @@ func requestedChecks(s string) ([]any, error) {
 		if i+1 < len(matches) {
 			end = matches[i+1][0]
 		}
-		p := strings.TrimSuffix(s[m[0]:m[1]], ".")
+		p := s[m[0]:m[1]]
 		clause := s[m[1]:end]
-		kinds := requestKind.FindAllString(clause, -1)
-		if len(kinds) != 1 || ambiguousPathKind.MatchString(clause) {
+		kinds := requestKind.FindAllStringIndex(clause, -1)
+		if len(kinds) != 1 || !pathKindPrefix.MatchString(clause[:kinds[0][0]]) || ambiguousPathKind.MatchString(clause) {
 			return nil, fmt.Errorf("%d번 경로 %s 뒤에 예상 종류를 디렉터리, 일반 파일, 심볼릭 링크 중 하나로 명시해 주세요.", i+1, p)
 		}
 		if p != "/etc" && p != "/etc/hosts" && p != "/usr/bin" && p != "/var/log" {
 			return nil, fmt.Errorf("테스트 조회 범위 밖의 경로입니다. %s", p)
 		}
 		kind := "directory"
+		label := clause[kinds[0][0]:kinds[0][1]]
 		switch {
-		case strings.HasSuffix(kinds[0], "파일"):
+		case strings.HasSuffix(label, "파일"):
 			kind = "file"
-		case strings.HasSuffix(kinds[0], "링크"):
+		case strings.HasSuffix(label, "링크"):
 			kind = "link"
 		}
 		rows = append(rows, map[string]any{"name": path.Base(p), "path": p, "kind": kind})

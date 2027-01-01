@@ -49,3 +49,22 @@ func TestKoreanNestedRetry(t *testing.T) {
 		}
 	}
 }
+
+func TestPathCheckRejectsTruncatedAndNegatedRequests(t *testing.T) {
+	requests := []string{
+		"/etc/hosts+backup는 파일, /var/log는 폴더가 맞는지 확인해줘",
+		"/etc/hosts.는 파일, /var/log는 폴더가 맞는지 확인해줘",
+		"/etc/hosts백업은 파일, /var/log는 폴더가 맞는지 확인해줘",
+		"/etc/hosts는 파일이면 안 됩니다. /var/log는 폴더가 맞는지 확인해줘",
+		"/etc/hosts는 파일이 맞지 않은지, /var/log는 폴더인지 확인해줘",
+	}
+	for _, request := range requests {
+		_, _, _, err := generateBuilderPlan(builderInput{Request: request}, "", map[string]string{pathInfoID: ""}, func(string) (string, error) {
+			t.Fatal("ambiguous request reached the model", request)
+			return "", nil
+		})
+		if err == nil {
+			t.Fatal("accepted", request)
+		}
+	}
+}

@@ -125,8 +125,8 @@ func narrowDocumentChoices(args map[string]any, docs map[string]ansibleOptionDoc
 	return nil
 }
 
-// Match explicit paths only for a single list of records with a required path.
-func checkNestedPaths(args map[string]any, docs map[string]ansibleOptionDoc, request string) error {
+// Match explicit paths for a module with a single list of records requiring a path.
+func checkNestedPaths(args map[string]any, docs map[string]ansibleOptionDoc, request string, requirePaths bool) error {
 	key := ""
 	for name, d := range docs {
 		if d.Type == "list" && d.Elements == "dict" && d.Suboptions["path"].Required {
@@ -139,19 +139,22 @@ func checkNestedPaths(args map[string]any, docs map[string]ansibleOptionDoc, req
 	if key == "" {
 		return nil
 	}
-	matches := requestDirectory.FindAllStringSubmatch(request, -1)
-	if len(matches) == 0 || quotedRequestDirectory.MatchString(request) || rootRequestDirectory.MatchString(request) {
+	paths := runnerRequestPaths(request)
+	if len(paths) == 0 {
+		if requirePaths && (args[key] != nil || docs[key].Required) {
+			return fmt.Errorf("%s 경로가 어느 작업에 속하는지 명시해 주세요.", key)
+		}
 		return nil
 	}
 	rows, _ := args[key].([]any)
-	if len(rows) != len(matches) {
+	if len(rows) != len(paths) {
 		return fmt.Errorf("%s 경로가 누락되었습니다. 요청 순서대로 경로별 항목을 생성하세요.", key)
 	}
 
 	for i, row := range rows {
 		fields, _ := row.(map[string]any)
 		path, _ := fields["path"].(string)
-		if path != matches[i][1] {
+		if path != paths[i] {
 			return fmt.Errorf("%s[%d].path 경로와 순서를 요청과 일치시켜 주세요.", key, i)
 		}
 	}
@@ -186,6 +189,9 @@ func planRunnerModules(in builderInput, names []string, ask func(string) (string
 	prompt := instruction
 	var issue error
 	valid := make([]map[string]any, len(names))
+	missing := make([]builderDocumentErrors, len(names))
+	scopes := runnerTaskRequests(in.Request, names)
+	hasTaskPaths := len(names) > 1 && len(runnerRequestPaths(in.Request)) > 0
 	for attempt := 0; attempt < 2; attempt++ {
 		response, err := ask(prompt)
 		if err != nil {
@@ -201,7 +207,6 @@ func planRunnerModules(in builderInput, names []string, ask func(string) (string
 		if json.Valid([]byte(clean)) && decoder.Decode(&answer) == nil && len(answer.Options) == len(names) {
 			blocks := make([]builderBlock, len(names))
 			var problems []error
-			missing := false
 			for i, name := range names {
 				args := answer.Options[i]
 				if valid[i] != nil {
@@ -215,33 +220,44 @@ func planRunnerModules(in builderInput, names []string, ask func(string) (string
 					return nil, empty, attempt, errors.New("민감한 인증 옵션은 AI 초안에 포함할 수 없습니다.")
 				}
 				if len(names) == 1 {
-					if err := checkNestedPaths(args, docs[name], in.Request); err != nil {
-						problems = append(problems, err)
-						continue
-					}
 					if err := narrowDocumentChoices(args, docs[name], in.Request); err != nil {
 						return nil, empty, attempt, err
 					}
 				}
-				blocks[i] = builderBlock{Module: name, Options: args}
+				pathErr := checkNestedPaths(args, docs[name], scopes[i], hasTaskPaths)
+				if pathErr != nil {
+					problems = append(problems, fmt.Errorf("Task %d: %w", i+1, pathErr))
+				}
 				issues, err := validateBuilderSchema(i, name, args, ansibleModuleSchema{Options: docs[name]})
 				if err != nil {
 					problems = append(problems, fmt.Errorf("Task %d: %w", i+1, err))
 					continue
 				}
-				if len(issues) > 0 {
-					for _, field := range issues {
-						missing = missing || strings.HasPrefix(field.cause.rule, "required by runner")
-						problems = append(problems, fmt.Errorf("Task %d: %w", i+1, field))
+				for _, field := range issues {
+					if strings.HasPrefix(field.cause.rule, "required by runner") {
+						if attempt == 0 {
+							missing[i] = append(missing[i], field)
+						} else {
+							problems = append(problems, fmt.Errorf("Task %d: 필수 옵션 %s의 값을 요청에 명시해 주세요.", i+1, field.cause.option))
+							continue
+						}
 					}
-					continue
+					problems = append(problems, fmt.Errorf("Task %d: %w", i+1, field))
 				}
-				valid[i] = args
+				if attempt > 0 {
+					for _, field := range missing[i] {
+						if !runnerRequiredValueInRequest(args, field.cause.option, scopes[i]) && len(issues) == 0 {
+							problems = append(problems, fmt.Errorf("Task %d: 필수 옵션 %s의 값을 요청에 명시해 주세요.", i+1, field.cause.option))
+						}
+					}
+				}
+				blocks[i] = builderBlock{Module: name, Options: args}
+				// A schema-valid draft can still have the wrong paths for its task.
+				if attempt == 0 && len(issues) == 0 && pathErr == nil {
+					valid[i] = args
+				}
 			}
 			issue = errors.Join(problems...)
-			if missing {
-				return nil, empty, attempt, fmt.Errorf("필수 옵션을 요청에 명시해 주세요. %w", issue)
-			}
 			if issue == nil {
 				// Module identity and order come from the request, never model output.
 				in.Request = ""
