@@ -29,67 +29,86 @@ func sessionDir(id string) (string, error) {
 	return filepath.Join(root, id), nil
 }
 
-// The directory is the exclusive launch claim. Never remove it on a lost
-// connection or an uncertain launch. The request itself is never archived.
+// Publish a nonempty directory as the durable claim. Concurrent renames cannot
+// replace it, and a reboot cannot expose a half-initialized claim.
+func publishClaim(dir string, boot []byte, fence bool) (bool, error) {
+	root := filepath.Dir(dir)
+	staged, err := os.MkdirTemp(root, ".claim-")
+	if err != nil {
+		return false, err
+	}
+	defer os.RemoveAll(staged)
+	if err = writeDurable(staged, "boot", boot); err != nil {
+		return false, err
+	}
+	if err = writeDurable(staged, "output", nil); err != nil {
+		return false, err
+	}
+	if fence {
+		if err = writeDurable(staged, "unaccepted", nil); err != nil {
+			return false, err
+		}
+	}
+	if err = os.Rename(staged, dir); err != nil {
+		if existing, statErr := os.Lstat(dir); statErr == nil && existing.IsDir() {
+			return false, nil
+		}
+		return false, err
+	}
+	return true, syncPath(root)
+}
+
+// Never remove a claim on a lost connection or an uncertain launch.
+// The request itself is never archived.
 func follow(s dispatch.Session, out io.Writer) error {
 	dir, err := sessionDir(s.ID)
 	if err != nil {
 		return err
 	}
-	if s.Offset < 0 {
-		return errors.New("negative offset")
+	if s.Offset < 0 || (s.Start != nil && (s.FenceUnaccepted || s.Offset != 0)) {
+		return errors.New("invalid tracked request")
 	}
 	boot, err := os.ReadFile("/proc/sys/kernel/random/boot_id")
 	if err != nil || len(bytes.TrimSpace(boot)) != 36 {
 		return errors.New("boot identity unavailable")
 	}
-	if s.Start != nil {
-		if s.Offset != 0 || s.Start.Inventory != os.Getenv("KIKI_REMOTE_INVENTORY") || s.Start.Group != os.Getenv("KIKI_REMOTE_GROUP") {
-			return errors.New("invalid tracked start")
-		}
-		if err = os.Mkdir(dir, 0700); err != nil {
+	if s.Start != nil && (s.Start.Inventory != os.Getenv("KIKI_REMOTE_INVENTORY") || s.Start.Group != os.Getenv("KIKI_REMOTE_GROUP")) {
+		return errors.New("invalid tracked start")
+	}
+	enc := json.NewEncoder(out)
+	if _, err = os.Lstat(dir); os.IsNotExist(err) {
+		switch {
+		case s.Start != nil, s.FenceUnaccepted && s.Offset == 0:
+			claimed, claimErr := publishClaim(dir, boot, s.FenceUnaccepted)
+			if claimErr != nil {
+				return claimErr
+			}
+			if claimed && s.Start != nil {
+				if err = launchTracked(dir, s.ID, s.Start); err != nil {
+					// launchTracked returns an error only before a worker starts.
+					if exitErr := writeDurable(dir, "exit", []byte("1")); exitErr != nil {
+						return errors.Join(err, exitErr)
+					}
+				}
+			}
+		case s.Offset == 0:
+			return enc.Encode(dispatch.Frame{ID: s.ID, Unaccepted: true})
+		default:
 			return err
 		}
-		log, err := os.OpenFile(filepath.Join(dir, "output"), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
-		if err != nil {
-			return err
-		}
-		defer log.Close()
-		if err = writeDurable(dir, "boot", boot); err != nil {
-			return err
+	} else if err != nil {
+		return err
+	}
+	if _, err = os.Lstat(filepath.Join(dir, "unaccepted")); err == nil {
+		if s.Offset != 0 {
+			return errors.New("invalid offset for unaccepted session")
 		}
 		if err = syncPath(filepath.Dir(dir)); err != nil {
 			return err
 		}
-		exe, err := os.Executable()
-		if err != nil {
-			return err
-		}
-		// Unlink before writing so an interrupted launch leaves no playbook on disk.
-		input, err := os.CreateTemp(dir, "input")
-		if err != nil {
-			return err
-		}
-		defer input.Close()
-		if err = os.Remove(input.Name()); err != nil {
-			return err
-		}
-		if err = json.NewEncoder(input).Encode(s.Start); err != nil {
-			return err
-		}
-		if _, err = input.Seek(0, 0); err != nil {
-			return err
-		}
-		cmd := exec.Command("setsid", exe, "worker", s.ID)
-		cmd.Stdin = input
-		if !s.Start.Vault {
-			cmd.Stdout = log
-			cmd.Stderr = log
-		}
-		if err = cmd.Start(); err != nil {
-			return err
-		}
-		go cmd.Wait()
+		return enc.Encode(dispatch.Frame{ID: s.ID, Unaccepted: true})
+	} else if !os.IsNotExist(err) {
+		return err
 	}
 	f, err := os.Open(filepath.Join(dir, "output"))
 	if err != nil {
@@ -101,7 +120,6 @@ func follow(s dispatch.Session, out io.Writer) error {
 	}
 	saved, bootErr := os.ReadFile(filepath.Join(dir, "boot"))
 	rebooted := bootErr == nil && len(bytes.TrimSpace(saved)) == 36 && !bytes.Equal(saved, boot)
-	enc := json.NewEncoder(out)
 	buf := make([]byte, 16384)
 	for {
 		// Read completion before EOF to include the last write before rename.
@@ -132,6 +150,44 @@ func follow(s dispatch.Session, out io.Writer) error {
 		}
 		time.Sleep(200 * time.Millisecond)
 	}
+}
+
+func launchTracked(dir, id string, request *dispatch.Request) error {
+	log, err := os.OpenFile(filepath.Join(dir, "output"), os.O_WRONLY, 0600)
+	if err != nil {
+		return err
+	}
+	defer log.Close()
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	// Unlink before writing so an interrupted launch leaves no playbook on disk.
+	input, err := os.CreateTemp(dir, "input")
+	if err != nil {
+		return err
+	}
+	defer input.Close()
+	if err = os.Remove(input.Name()); err != nil {
+		return err
+	}
+	if err = json.NewEncoder(input).Encode(request); err != nil {
+		return err
+	}
+	if _, err = input.Seek(0, 0); err != nil {
+		return err
+	}
+	cmd := exec.Command("setsid", exe, "worker", id)
+	cmd.Stdin = input
+	if !request.Vault {
+		cmd.Stdout = log
+		cmd.Stderr = log
+	}
+	if err = cmd.Start(); err != nil {
+		return err
+	}
+	go cmd.Wait()
+	return nil
 }
 
 func worker(id string) error {

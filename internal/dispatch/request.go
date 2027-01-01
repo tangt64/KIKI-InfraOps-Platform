@@ -13,16 +13,18 @@ type Request struct {
 	Timeout   int    `json:"timeout"`
 }
 
-// Session separates the one launch request from read-only reconnects.
+// Session separates launch, follow, and fencing an unaccepted execution.
 // Old workers cannot mistake a session message for a regular Request.
 type Session struct {
-	ID     string   `json:"session"`
-	Start  *Request `json:"start,omitempty"`
-	Offset int64    `json:"offset,omitempty"`
+	ID              string   `json:"session"`
+	Start           *Request `json:"start,omitempty"`
+	Offset          int64    `json:"offset,omitempty"`
+	FenceUnaccepted bool     `json:"fence_unaccepted,omitempty"`
 }
 
 type Frame struct {
 	Interrupted bool   `json:"interrupted,omitempty"`
+	Unaccepted  bool   `json:"unaccepted,omitempty"`
 	ID          string `json:"session"`
 	Offset      int64  `json:"offset"`
 	Data        []byte `json:"data,omitempty"`

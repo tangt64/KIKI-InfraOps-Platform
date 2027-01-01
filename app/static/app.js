@@ -1,6 +1,10 @@
 const form = document.getElementById("job-form");
 const resultBox = document.getElementById("result-box");
 const actionResultBox = document.getElementById("action-result-box");
+let activeExecutionStep = null;
+let executionDiagramStatus = "";
+let executionViewRevision = 0;
+let executionStreamActive = false;
 const logAnalysisBox = document.getElementById("log-analysis-box");
 const logRagBox = document.getElementById("log-rag-box");
 const artifactTreeBox = document.getElementById("artifact-tree-box");
@@ -207,6 +211,8 @@ function renderArtifactDiagram(data) {
   artifactDiagramBox.replaceChildren();
   const sequence = document.getElementById("artifact-sequence");
   if (sequence) { sequence.replaceChildren(); (data?.sequence || []).forEach((step,index)=>{const row=document.createElement("div");row.className="sequence-step";row.dataset.stepLabel=step.label; row.dataset.taskPath=step.task_path||""; if(step.owner){row.dataset.pluginOwner=step.owner; row.dataset.pluginKind=step.kind.split(" ").pop(); const resolution=document.createElement("span"); resolution.className="plugin runtime-plugin"; resolution.textContent="실행 시 결정"; row.append(resolution); }const number=document.createElement("b");number.textContent=index+1;const label=document.createElement("span");label.textContent=`${step.kind} · ${step.label}${step.condition ? " · when: "+step.condition : ""}`;row.append(number,label);if(step.plugin){const plugin=document.createElement("span");plugin.className="plugin";plugin.textContent=step.source ? step.plugin+ " · "+step.source : step.plugin;row.append(plugin)}sequence.append(row);}); if(actionResultBox) actionResultBox.textContent.split("\n").forEach(mapExecutionLine); }
+
+  markInterruptedExecutionSteps();
 
   if (!data || !Array.isArray(data.files) || data.files.length === 0) {
     artifactTreeBox.className = "tree-box empty";
@@ -514,18 +520,28 @@ function applyJobResponse(data) {
 }
 
 async function streamAnsibleExecution(action, jobId, button) {
+  if (executionStreamActive) return;
+  executionStreamActive = true;
+  executionViewRevision++;
+  resetExecutionProgress();
   setText(actionResultBox, "");
   button.disabled = true;
   try {
     const response = await fetch(`/api/jobs/${jobId}/${action}/stream`, { method: "POST" });
     await streamNdjson(response, (item) => {
       appendText(actionResultBox, formatActionEvent(item));
-      if (item.event === "ansible_stdout") mapExecutionLine(item.line); if (item.event === "job_updated" && item.job) applyJobResponse(item.job);
+      if (item.event === "ansible_stdout") mapExecutionLine(item.line);
+      if (item.event === "job_updated" && item.job) {
+        applyJobResponse(item.job);
+        executionDiagramStatus = item.job.status;
+        markInterruptedExecutionSteps();
+      }
     });
     loadLogAnalysis(jobId);
   } catch (error) {
     appendText(actionResultBox, `\nERROR: ${String(error)}\n`);
   } finally {
+    executionStreamActive = false;
     button.disabled = false;
   }
 }
@@ -1095,10 +1111,51 @@ if (firstLogButton && firstLogButton.dataset.jobId) {
 
 refreshPlatformAuth();
 
-const executionRestore=document.getElementById("execution-restore");
-async function restoreExecution(){if(!executionRestore)return;const id=executionRestore.dataset.jobId;for(const action of ["run","dryrun"]){const base=`/api/jobs/${id}/execution/${action}`;const response=await fetch(`${base}/metadata`);if(!response.ok)continue;const meta=await response.json();const log=await fetch(`${base}/log`);if(!log.ok)continue;document.getElementById("execution-info").textContent=`Runner: ${meta.runner} · Target: ${meta.target} · ${meta.return_code == null ? "종료 코드 없음" : "Exit: " + meta.return_code} · ${meta.duration_ms} ms`;document.getElementById("execution-download").href=`${base}/log?download=1`;const text=await log.text();setText(actionResultBox,`$ ${meta.command.join(" ")}\n\n${text}\n${meta.return_code == null ? "종료 코드 없음" : "Exit " + meta.return_code}`);text.split("\n").forEach(mapExecutionLine);return}}
-if(executionRestore){executionRestore.addEventListener("click",restoreExecution);restoreExecution().catch(()=>{});}
-var activeExecutionStep=null;
+const executionRestore = document.getElementById("execution-restore");
+async function restoreExecution() {
+  if (!executionRestore || executionStreamActive) return;
+  const revision = ++executionViewRevision;
+  const id = executionRestore.dataset.jobId;
+  for (const action of ["run", "dryrun"]) {
+    const base = `/api/jobs/${id}/execution/${action}`;
+    const response = await fetch(`${base}/metadata`);
+    if (!response.ok) continue;
+    const meta = await response.json();
+    const log = await fetch(`${base}/log`);
+    if (!log.ok) continue;
+    const text = await log.text();
+    if (revision !== executionViewRevision) return;
+    document.getElementById("execution-info").textContent = `Runner: ${meta.runner} · Target: ${meta.target} · ${meta.return_code == null ? "종료 코드 없음" : "Exit: " + meta.return_code} · ${meta.duration_ms} ms`;
+    document.getElementById("execution-download").href = `${base}/log?download=1`;
+    setText(actionResultBox, `$ ${meta.command.join(" ")}\n\n${text}\n${meta.return_code == null ? "종료 코드 없음" : "Exit " + meta.return_code}`);
+    resetExecutionProgress();
+    text.split("\n").forEach(mapExecutionLine);
+    executionDiagramStatus = meta.status;
+    markInterruptedExecutionSteps();
+    return;
+  }
+}
+if (executionRestore) {
+  const restore = () => restoreExecution().catch(() => {});
+  executionRestore.addEventListener("click", restore);
+  restore();
+}
+
+function resetExecutionProgress() {
+  activeExecutionStep = null;
+  executionDiagramStatus = "";
+  for (const step of document.querySelectorAll('#artifact-sequence .sequence-step:is([data-run-state="running"], [data-run-state="interrupted"])')) {
+    delete step.dataset.runState;
+  }
+}
+
+function markInterruptedExecutionSteps() {
+  if (executionDiagramStatus !== "INTERRUPTED") return;
+  for (const step of document.querySelectorAll('#artifact-sequence .sequence-step[data-run-state="running"]')) {
+    step.dataset.runState = "interrupted";
+  }
+}
+
 function mapExecutionLine(line) {
   const text = String(line || "");
   const trace = text.match(/^(?:\[WARNING\]:\s*)?KIKI_ANSIBLE_(?:LOOKUP|PLUGIN) (\{.*\})$/);

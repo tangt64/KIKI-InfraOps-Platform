@@ -23,22 +23,31 @@ func TestSessionLookupCannotLaunch(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
-	if follow(s, &out) == nil {
-		t.Fatal("missing session")
+	var absent dispatch.Frame
+	if err = follow(s, &out); err != nil || json.NewDecoder(&out).Decode(&absent) != nil || !absent.Unaccepted {
+		t.Fatal("missing session must be reported", err, absent)
 	}
-	if err = os.Mkdir(dir, 0700); err != nil {
+	if _, err = os.Stat(dir); !os.IsNotExist(err) {
 		t.Fatal("lookup created session", err)
 	}
-	s.Start = &dispatch.Request{Inventory: "lab", Group: "qa"}
-	if !os.IsExist(follow(s, &out)) {
-		t.Fatal("duplicate start allowed")
+	if err = os.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
 	}
-	s.Start = nil
 	for file, value := range map[string]string{"output": "abcdef", "exit": "0"} {
 		if err = os.WriteFile(dir+"/"+file, []byte(value), 0600); err != nil {
 			t.Fatal(err)
 		}
 	}
+	s.Start = &dispatch.Request{Inventory: "lab", Group: "qa"}
+	if err = follow(s, &out); err != nil {
+		t.Fatal(err)
+	}
+	var replayData, replayExit dispatch.Frame
+	replay := json.NewDecoder(&out)
+	if replay.Decode(&replayData) != nil || replay.Decode(&replayExit) != nil || string(replayData.Data) != "abcdef" || replayExit.Exit == nil || *replayExit.Exit != 0 {
+		t.Fatal("duplicate start must only follow the original execution", replayData, replayExit)
+	}
+	s.Start = nil
 	s.Offset = 3
 	if err = follow(s, &out); err != nil {
 		t.Fatal(err)
@@ -47,6 +56,34 @@ func TestSessionLookupCannotLaunch(t *testing.T) {
 	var a, b dispatch.Frame
 	if dec.Decode(&a) != nil || dec.Decode(&b) != nil || string(a.Data) != "def" || a.Offset != 3 || b.Offset != 6 || b.Exit == nil || *b.Exit != 0 {
 		t.Fatal(a, b)
+	}
+}
+
+func TestUnacceptedFenceRejectsDelayedStart(t *testing.T) {
+	root := t.TempDir()
+	if err := os.Chmod(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("KIKI_REMOTE_STATE_DIR", root)
+	t.Setenv("KIKI_REMOTE_INVENTORY", "lab")
+	t.Setenv("KIKI_REMOTE_GROUP", "qa")
+	id := strings.Repeat("c", 64)
+	for _, request := range []dispatch.Session{
+		{ID: id, FenceUnaccepted: true},
+		{ID: id, Start: &dispatch.Request{Inventory: "lab", Group: "qa"}},
+	} {
+		var out bytes.Buffer
+		var frame dispatch.Frame
+		if err := follow(request, &out); err != nil || json.NewDecoder(&out).Decode(&frame) != nil || !frame.Unaccepted {
+			t.Fatal("fence must reject delayed start", err, frame)
+		}
+	}
+	dir, err := sessionDir(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(dir + "/started"); !os.IsNotExist(err) {
+		t.Fatal("delayed worker was started", err)
 	}
 }
 

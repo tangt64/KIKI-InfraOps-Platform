@@ -44,10 +44,11 @@ func routeFor(j jobRecord) (runnerRoute, error) {
 }
 
 func remoteJobCommand(ctx context.Context, alias string, j jobRecord, operation string, timeout int) (*exec.Cmd, error) {
-	return sessionCommand(ctx, alias, j, operation, timeout, dispatch.Session{})
+	return sessionCommand(ctx, alias, j, operation, timeout, &dispatch.Session{})
 }
-func sessionCommand(ctx context.Context, alias string, j jobRecord, operation string, timeout int, s dispatch.Session) (*exec.Cmd, error) {
+func sessionCommand(ctx context.Context, alias string, j jobRecord, operation string, timeout int, s *dispatch.Session) (*exec.Cmd, error) {
 	if timeout == 0 && s.ID != "" {
+		s.FenceUnaccepted = true
 		return sshCommand(ctx, alias, s)
 	}
 	files, err := templateFiles(j)

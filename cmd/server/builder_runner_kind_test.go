@@ -94,3 +94,51 @@ func TestRunnerKindQuestionAndAnswerPreserveConfirmedOptions(t *testing.T) {
 		t.Fatal("consumed draft accepted again")
 	}
 }
+
+func TestRunnerKindsGroundEachRowWithoutChangingOtherTasks(t *testing.T) {
+	const paths = "lab.inspect.paths_info"
+	const port = "lab.inspect.port_info"
+	in := runnerKindTestInput(paths + " 모듈로 /etc/hosts 일반 파일을 확인하고 /var/log도 함께 조회해줘. 이어서 " + port + " 모듈로 HTTPS 포트 443을 확인해줘.")
+	const guessed = `{"options":[{"paths":[{"path":"/etc/hosts","kind":"directory","name":"호스트 설정"},{"path":"/var/log","kind":"file"}]},{"port":443}]}`
+	ask := func(string) (string, error) { return guessed, nil }
+	_, _, retries, err := planRunnerModules(in, []string{paths, port}, ask)
+	var question *runnerKindClarification
+	if !errors.As(err, &question) || retries != 0 || len(question.questions) != 1 || !strings.Contains(question.Error(), "/var/log") {
+		t.Fatal(err, retries)
+	}
+	if first := runnerOptionValue(question.blocks[0].Options, "paths[0]"); !reflect.DeepEqual(first, map[string]any{"path": "/etc/hosts", "kind": "file", "name": "호스트 설정"}) {
+		t.Fatal(first)
+	}
+	if value := runnerOptionValue(question.blocks[0].Options, "paths[1].kind"); value != nil {
+		t.Fatal("retained guessed kind", value)
+	}
+	if value := question.blocks[1].Options["port"]; value != float64(443) {
+		t.Fatal("changed correct task", value)
+	}
+	response := httptest.NewRecorder()
+	saveRunnerKindDraft(response, in, question, retries)
+	var pending struct {
+		Draft string `json:"kind_draft"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &pending); err != nil || pending.Draft == "" {
+		t.Fatal(err, response.Body.String())
+	}
+	in.KindDraft, in.Answer = pending.Draft, "디렉터리"
+	response = httptest.NewRecorder()
+	resumeRunnerKindDraft(response, in)
+	var draft struct {
+		Blocks []builderBlock `json:"blocks"`
+		YAML   string         `json:"yaml"`
+	}
+	if response.Code != 200 || json.Unmarshal(response.Body.Bytes(), &draft) != nil || len(draft.Blocks) != 2 ||
+		runnerOptionValue(draft.Blocks[0].Options, "paths[1].kind") != "directory" ||
+		!reflect.DeepEqual(draft.Blocks[1].Options, question.blocks[1].Options) || !strings.Contains(draft.YAML, "kind: file") {
+		t.Fatal(response.Code, response.Body.String())
+	}
+
+	in = runnerKindTestInput(strings.Replace(in.Request, "/var/log도", "/var/log 디렉터리도", 1))
+	_, preview, retries, err := planRunnerModules(in, []string{paths, port}, ask)
+	if err != nil || retries != 0 || !strings.Contains(preview.YAML, "kind: file") || !strings.Contains(preview.YAML, "kind: directory") {
+		t.Fatal(err, retries, preview.YAML)
+	}
+}

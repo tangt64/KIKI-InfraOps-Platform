@@ -246,7 +246,7 @@ func planRunnerModules(in builderInput, names []string, ask func(string) (string
 				}
 				var taskQuestions []runnerKindQuestion
 				if pathErr == nil {
-					taskQuestions = runnerMissingKinds(i, args, docs[name], scopes[i])
+					taskQuestions = groundRunnerKinds(i, args, docs[name], scopes[i])
 					questions = append(questions, taskQuestions...)
 				}
 				issues, err := validateBuilderSchema(i, name, args, ansibleModuleSchema{Options: docs[name]})

@@ -313,7 +313,7 @@ func (a *accounts) executeJob(w http.ResponseWriter, r *http.Request, j jobRecor
 		if resume {
 			timeout = 0
 		}
-		cmd, err = sessionCommand(runCtx, route.Peers[runner], j, operation, timeout, session)
+		cmd, err = sessionCommand(runCtx, route.Peers[runner], j, operation, timeout, &session)
 		if err != nil {
 			if !resume {
 				queueState = "FAILED"
@@ -396,6 +396,8 @@ func (a *accounts) executeJob(w http.ResponseWriter, r *http.Request, j jobRecor
 			resultCode, reconnects = watchSession(runCtx, cmd, route.Peers[runner], session, dest)
 			if resultCode == runnerInterrupted {
 				runErr = errors.New("Runner 재부팅으로 실행 중단 · 종료 기록 없음 · 자동 재실행 차단")
+			} else if resultCode == runnerUnaccepted {
+				runErr = errors.New("Runner가 수락하기 전 실행 중단 · 지연된 실행 요청 차단")
 			} else if resultCode < 0 {
 				runErr = errors.New("원격 결과 확인 대기 중 · 동일 작업 재요청 시 결과만 조회합니다")
 			} else {
@@ -449,6 +451,9 @@ func (a *accounts) executeJob(w http.ResponseWriter, r *http.Request, j jobRecor
 	if tracked && resultCode == runnerInterrupted {
 		status = "INTERRUPTED"
 		summary = "Runner 재부팅 감지 · 실행 중단 · 변경 내역 확인 필요"
+	} else if tracked && resultCode == runnerUnaccepted {
+		status = "INTERRUPTED"
+		summary = "Runner 수락 전 실행 중단 · 슬롯 반환"
 	} else if tracked && resultCode < 0 {
 		status = "RESULT_UNKNOWN"
 		summary = "결과 미확인 · 같은 작업으로 결과만 다시 조회하세요."

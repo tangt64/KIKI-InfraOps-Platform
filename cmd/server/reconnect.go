@@ -13,7 +13,10 @@ import (
 	"time"
 )
 
-const runnerInterrupted = -2
+const (
+	runnerInterrupted = -2
+	runnerUnaccepted  = -3
+)
 
 func executionID(j jobRecord, id int64, peer, op string) string {
 	return fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("%s/%d/%s/%s/%d", j.ID, id, peer, op, j.Created.UnixNano()))))
@@ -31,9 +34,15 @@ func readFrames(src io.Reader, dst io.Writer, s *dispatch.Session) (int, error) 
 		if f.ID != s.ID || f.Offset != s.Offset {
 			return -1, errors.New("wrong session or offset")
 		}
-		if f.Interrupted {
-			if f.Exit != nil || len(f.Data) > 0 {
+		if f.Interrupted || f.Unaccepted {
+			if f.Exit != nil || len(f.Data) > 0 || (f.Interrupted && f.Unaccepted) {
 				return -1, errors.New("ambiguous interruption frame")
+			}
+			if f.Unaccepted {
+				if s.Offset != 0 {
+					return -1, errors.New("already received execution output")
+				}
+				return runnerUnaccepted, nil
 			}
 			return runnerInterrupted, nil
 		}
@@ -58,9 +67,10 @@ func readFrames(src io.Reader, dst io.Writer, s *dispatch.Session) (int, error) 
 }
 
 func watchSession(ctx context.Context, cmd *exec.Cmd, alias string, s dispatch.Session, dst io.Writer) (int, int) {
-	s.Start = nil
+	original := s.Start
 	delay := time.Second
 	for retries := 0; ; retries++ {
+		resubmit := false
 		cmd.Stdout = nil
 		cmd.Stderr = io.Discard
 		pipe, err := cmd.StdoutPipe()
@@ -72,7 +82,12 @@ func watchSession(ctx context.Context, cmd *exec.Cmd, alias string, s dispatch.S
 				}
 				_ = cmd.Wait()
 				if readErr == nil {
-					return code, retries
+					if code != runnerUnaccepted || s.FenceUnaccepted {
+						return code, retries
+					}
+					// A live attempt can resend only after the original peer
+					// explicitly reports that it has no claim for this ID.
+					resubmit = original != nil && s.Start == nil && s.Offset == 0
 				}
 			}
 		}
@@ -82,7 +97,10 @@ func watchSession(ctx context.Context, cmd *exec.Cmd, alias string, s dispatch.S
 		case <-time.After(delay):
 		}
 		delay = min(delay*2, 10*time.Second)
-		// s has no Start field. Reconnects cannot submit an execution.
+		s.Start = nil
+		if resubmit {
+			s.Start = original
+		}
 		cmd, err = sshCommand(ctx, alias, s)
 		if err != nil {
 			return -1, retries

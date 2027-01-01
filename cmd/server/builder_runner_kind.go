@@ -54,28 +54,19 @@ func runnerExplicitKind(clause string) string {
 }
 
 func runnerPathClauses(request string, paths []string) []string {
+	spans := runnerRequestPathSpans(request)
 	clauses := make([]string, 0, len(paths))
-	start := 0
-	for i, path := range paths {
-		at := strings.Index(request[start:], path)
-		if at < 0 {
-			return nil
-		}
-		start += at + len(path)
+	for i, span := range spans {
 		end := len(request)
-		if i+1 < len(paths) {
-			next := strings.Index(request[start:], paths[i+1])
-			if next < 0 {
-				return nil
-			}
-			end = start + next
+		if i+1 < len(spans) {
+			end = spans[i+1][0]
 		}
-		clauses = append(clauses, request[start:end])
+		clauses = append(clauses, request[span[1]:end])
 	}
 	return clauses
 }
 
-func runnerMissingKinds(task int, args map[string]any, docs map[string]ansibleOptionDoc, request string) []runnerKindQuestion {
+func groundRunnerKinds(task int, args map[string]any, docs map[string]ansibleOptionDoc, request string) []runnerKindQuestion {
 	key := runnerNestedPathOption(docs)
 	kind := docs[key].Suboptions["kind"]
 	if !kind.Required || kind.Type != "str" || len(kind.Choices) == 0 {
@@ -95,17 +86,19 @@ func runnerMissingKinds(task int, args map[string]any, docs map[string]ansibleOp
 		return nil
 	}
 	clauses := runnerPathClauses(request, paths)
-	hasKind := runnerKindLabel.MatchString(request)
 	var questions []runnerKindQuestion
 	for i, clause := range clauses {
 		row, _ := rows[i].(map[string]any)
-		if row["path"] != paths[i] || runnerExplicitKind(clause) != "" {
+		if row["path"] != paths[i] {
 			continue
 		}
-		if row["kind"] == nil || !hasKind || runnerClarificationIntent.MatchString(clause) {
-			delete(row, "kind")
-			questions = append(questions, runnerKindQuestion{task, i, key, paths[i], choices})
+		explicit := runnerExplicitKind(clause)
+		if slices.Contains(choices, explicit) {
+			row["kind"] = explicit
+			continue
 		}
+		delete(row, "kind")
+		questions = append(questions, runnerKindQuestion{task, i, key, paths[i], choices})
 	}
 	return questions
 }

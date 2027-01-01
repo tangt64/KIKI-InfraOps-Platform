@@ -187,3 +187,5 @@ body:has(.workspace) .panel,.overview .tile { border-radius:10px; box-shadow:0 2
   overflow: auto;
   white-space: pre-wrap;
 }
+.sequence-step[data-run-state=interrupted]{border-color:#b42318;background:#ffe9e9}
+.sequence-step[data-run-state=interrupted]::before{content:"중단"}

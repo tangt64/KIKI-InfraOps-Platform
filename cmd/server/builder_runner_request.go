@@ -43,18 +43,26 @@ var runnerPathToken = regexp.MustCompile(quotedRequestDirectory.String() + `|` +
 
 func runnerRequestPaths(request string) []string {
 	var paths []string
+	for _, span := range runnerRequestPathSpans(request) {
+		paths = append(paths, request[span[0]:span[1]])
+	}
+	return paths
+}
+
+func runnerRequestPathSpans(request string) [][2]int {
+	var spans [][2]int
 	for _, m := range runnerPathToken.FindAllStringSubmatchIndex(request, -1) {
 		if m[2] >= 0 {
-			paths = append(paths, request[m[2]:m[3]])
+			spans = append(spans, [2]int{m[2], m[3]})
 			continue
 		}
 		previous, _ := utf8.DecodeLastRuneInString(request[:m[0]])
 		path := request[m[0]:m[1]]
 		if (m[0] == 0 || unicode.IsSpace(previous) || strings.ContainsRune("([,=:、，", previous)) && !strings.HasPrefix(path, "//") {
-			paths = append(paths, path)
+			spans = append(spans, [2]int{m[0], m[1]})
 		}
 	}
-	return paths
+	return spans
 }
 
 func runnerOptionValue(args map[string]any, optionPath string) any {
