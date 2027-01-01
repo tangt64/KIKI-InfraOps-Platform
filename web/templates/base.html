@@ -6,7 +6,7 @@
   <title>{{.Title}} | KIKI OPS</title>
   <link rel="stylesheet" href="/static/style.css?v=20260622-unified">
   <link rel="stylesheet" href="/static/shell.css?v=20261223">
-  <link rel="stylesheet" href="/static/workspace.css?v=builder-13">
+  <link rel="stylesheet" href="/static/workspace.css?v=builder-14">
   <link rel="icon" type="image/svg+xml" href="/static/kiki-ops-favicon.svg">
 </head>
 <body>
@@ -38,7 +38,7 @@
   {{template "agentStrip" .}}
   {{template "body" .}}
 </main>
-<script src="/static/app.js?v=builder-11"></script>
+<script src="/static/app.js?v=builder-12"></script>
 {{if eq .Active "jobs"}}<link rel="stylesheet" href="/static/schedule-calendar.css?v=1"><script src="/static/job_templates.js?v=4"></script>{{end}}
 {{if eq .Active "monitoring"}}<script src="/static/monitoring.js?v=20260911"></script>{{end}}
 {{if eq .Active "agents"}}<script src="/static/agents.js?v=20260910-terminology"></script>{{end}}
