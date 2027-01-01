@@ -64,3 +64,34 @@ func TestKoreanNestedPathRetry(t *testing.T) {
 		}
 	}
 }
+
+func TestRunnerRetryReportsAllNestedErrorsAndPreservesValidTask(t *testing.T) {
+	const id = "lab.check.entries_info"
+	in := builderInput{Title: "조회", Group: "qa", Request: id + " 첫 번째 목록과 두 번째 목록을 각각 조회",
+		schema: func(string) (ansibleModuleSchema, error) {
+			return ansibleModuleSchema{Options: map[string]ansibleOptionDoc{
+				"entries": {Type: "list", Elements: "dict", Required: true, Suboptions: map[string]ansibleOptionDoc{
+					"port": {Type: "int", Required: true}, "enabled": {Type: "bool", Required: true},
+				}},
+			}}, nil
+		}}
+	calls := 0
+	blocks, _, retry, err := planRunnerModules(in, []string{id, id}, func(prompt string) (string, error) {
+		calls++
+		if calls == 1 {
+			return `{"options":[{"entries":[{"port":80,"enabled":true}]},{"entries":[{"port":"443","enabled":"no"},{"port":22,"enabled":0}]}]}`, nil
+		}
+		for _, field := range []string{"Task 2:", "entries[0].port", "entries[0].enabled", "entries[1].enabled"} {
+			if !strings.Contains(prompt, field) {
+				t.Errorf("missing correction for %s", field)
+			}
+		}
+		return `{"options":[{"entries":[{"port":999,"enabled":false}]},{"entries":[{"port":443,"enabled":false},{"port":22,"enabled":true}]}]}`, nil
+	})
+	if err != nil || retry != 1 || calls != 2 {
+		t.Fatal(err, retry, calls)
+	}
+	if got := blocks[0].Options["entries"].([]any)[0].(map[string]any)["port"]; got != float64(80) {
+		t.Fatal("retry changed a valid task", got)
+	}
+}

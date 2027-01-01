@@ -33,4 +33,19 @@ func TestKoreanNestedRetry(t *testing.T) {
 	if _, err := requestedChecks("/etc와 /usr/bin은 폴더가 맞는지 확인"); err == nil {
 		t.Fatal("missing first type accepted")
 	}
+
+	calls = 0
+	blocks, _, retry, err = generateBuilderPlan(in, "", map[string]string{pathInfoID: ""}, func(string) (string, error) {
+		calls++
+		return "file,directory", nil
+	})
+	if err != nil || retry != 1 || calls != 2 ||
+		blocks[0].Options["paths"].([]any)[0].(map[string]any)["kind"] != "directory" {
+		t.Fatal("expected explicit user values after two mismatches", err)
+	}
+	for _, request := range []string{"/etc가 파일이 아닌지 확인", "/etc가 폴더 또는 파일인지 확인", "/root는 폴더인지 확인"} {
+		if _, err := requestedChecks(request); err == nil {
+			t.Fatal("accepted uncertain or out-of-scope input", request)
+		}
+	}
 }

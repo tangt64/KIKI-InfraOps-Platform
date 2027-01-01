@@ -212,10 +212,10 @@ func repairBuilderOptions(in builderInput, issues builderDocumentErrors, ask fun
 		if expected[index] == nil {
 			expected[index] = map[string]bool{}
 		}
-		expected[index][issue.cause.option] = true
+		expected[index][issue.root] = true
 		doc, _ := json.Marshal(issue.doc)
 		prompt += fmt.Sprintf("\nBlock %s: %s. Runner documentation: %s", index, issue.Error(), doc)
-		if issue.cause.option == "file_type" {
+		if issue.root == "file_type" {
 			prompt += ` Ordinary or regular files correspond to "file", if present in the documented choices.`
 		}
 	}
@@ -245,7 +245,7 @@ func repairBuilderOptions(in builderInput, issues builderDocumentErrors, ask fun
 		if block.Options == nil {
 			block.Options = map[string]any{}
 		}
-		key := issue.cause.option
+		key := issue.root
 		block.Options[key] = repair.Patches[fmt.Sprint(issue.block)][key]
 	}
 	if err := checkFindRequestPaths(in); err != nil {

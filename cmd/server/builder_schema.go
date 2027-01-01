@@ -17,6 +17,7 @@ var errBuilderSchemaUnavailable = errors.New("러너에서 모듈 옵션 문서�
 type builderDocumentError struct {
 	cause *builderOptionError
 	block int
+	root  string
 	doc   ansibleOptionDoc
 }
 
@@ -71,10 +72,9 @@ func validateBuilderSchema(block int, module string, arguments any, schema ansib
 		option := schema.Options[key]
 		value, found := options[key]
 		delete(options, key)
-		rule := builderOptionRule(value, found, option)
-		if rule != "" {
-			issues = append(issues, &builderDocumentError{&builderOptionError{module, key, rule}, block, option})
-		}
+		checkBuilderOption(value, found, option, key, func(path, rule string) {
+			issues = append(issues, &builderDocumentError{&builderOptionError{module, path, rule}, block, key, option})
+		})
 	}
 	if len(options) != 0 {
 		return nil, &builderOptionError{module, "options", "contain an option absent from the runner documentation"}
@@ -82,48 +82,57 @@ func validateBuilderSchema(block int, module string, arguments any, schema ansib
 	return issues, nil
 }
 
-func builderOptionRule(value any, found bool, option ansibleOptionDoc) string {
+func checkBuilderOption(value any, found bool, option ansibleOptionDoc, path string, report func(string, string)) {
 	if !found || value == nil {
 		if option.Required {
-			return "required by runner documentation; expected " + option.Type
+			report(path, "required by runner documentation; expected "+option.Type)
+		} else if found {
+			report(path, "must not be null")
 		}
-		if found {
-			return "must not be null"
-		}
-		return ""
+		return
 	}
 	if !matchesBuilderType(value, option.Type) {
-		return "must have type " + option.Type
+		report(path, "must have type "+option.Type)
+		return
 	}
 	items, isList := value.([]any)
-	if !isList {
-		items = []any{value}
+	if isList && option.Type == "list" {
+		element := ansibleOptionDoc{Type: option.Elements, Choices: option.Choices, Suboptions: option.Suboptions}
+		for i, item := range items {
+			childPath := fmt.Sprintf("%s[%d]", path, i)
+			if item == nil || !matchesBuilderType(item, element.Type) {
+				report(childPath, "list elements must have type "+element.Type)
+				continue
+			}
+			checkBuilderOption(item, true, element, childPath, report)
+		}
+		return
 	}
-	for _, item := range items {
-		if len(option.Suboptions) > 0 {
-			if args, ok := item.(map[string]any); ok {
-				for key := range args {
-					if _, known := option.Suboptions[key]; !known {
-						return "unknown suboption " + key
-					}
-				}
-				for key, child := range option.Suboptions {
-					value, present := args[key]
-					if rule := builderOptionRule(value, present, child); rule != "" {
-						return key + ": " + rule
-					}
-				}
+	if args, ok := value.(map[string]any); ok && len(option.Suboptions) > 0 {
+		var keys []string
+		for key := range option.Suboptions {
+			keys = append(keys, key)
+		}
+		for key := range args {
+			if _, known := option.Suboptions[key]; !known {
+				keys = append(keys, key)
 			}
 		}
-		if isList && !matchesBuilderType(item, option.Elements) {
-			return "list elements must have type " + option.Elements
-		}
-		if len(option.Choices) != 0 && !slices.ContainsFunc(option.Choices, func(choice any) bool { return reflect.DeepEqual(choice, item) }) {
-			choices, _ := json.Marshal(option.Choices)
-			return fmt.Sprintf("must be one of %s", choices)
+		sort.Strings(keys)
+		for _, key := range keys {
+			child, known := option.Suboptions[key]
+			if !known {
+				report(path, "unknown suboption "+key)
+				continue
+			}
+			v, found := args[key]
+			checkBuilderOption(v, found, child, path+"."+key, report)
 		}
 	}
-	return ""
+	if len(option.Choices) > 0 && !slices.ContainsFunc(option.Choices, func(choice any) bool { return reflect.DeepEqual(choice, value) }) {
+		choices, _ := json.Marshal(option.Choices)
+		report(path, fmt.Sprintf("must be one of %s", choices))
+	}
 }
 
 func matchesBuilderType(value any, kind string) bool {
