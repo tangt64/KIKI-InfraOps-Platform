@@ -2,6 +2,8 @@
 
 # KIKI OPS
 
+**Ansible 자동화 및 인프라 운영**
+
 **한국어** · [English](README.en.md) · [공식 사이트](https://www.dustbox.kr/kiki-ops/) · [관리자 매뉴얼](docs/admin-guide.ko.md) · [Go CLI](docs/go-cli.md)
 
 [![Build main](https://github.com/tangt64/KIKI-InfraOps-Platform/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/tangt64/KIKI-InfraOps-Platform/actions/workflows/build.yml) · [v1.1.0-beta.2](https://github.com/tangt64/KIKI-InfraOps-Platform/releases/tag/v1.1.0-beta.2) · [안정 버전 v1.0.0](https://github.com/tangt64/KIKI-InfraOps-Platform/releases/tag/v1.0.0)
