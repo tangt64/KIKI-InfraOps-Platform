@@ -70,10 +70,47 @@ def pg(tool, *args, **kwargs):
     return command(pg_bin / tool, "-h", root / "socket", "-p", "5432", *args, **kwargs)
 
 
+def service_secrets(payload=None):
+    target = root / "service-secrets.gpg"
+    key = root.parent / ("." + root.name + ".service-key")
+    if payload is None and not target.exists() and not target.is_symlink():
+        return {}
+    if payload is not None:
+        validate_secrets(payload)
+    with secret_fd(key) as f, tempfile.TemporaryDirectory() as home:
+        args = ["gpg", "--no-options", "--homedir", home, "--batch", "--no-tty",
+                "--pinentry-mode", "loopback", "--no-symkey-cache",
+                "--passphrase-fd", str(f.fileno()), "--status-fd", "2", "--output", "-"]
+        if payload is None:
+            require(target.is_file() and not target.is_symlink(), "invalid secret store")
+            args += ["--decrypt"]
+            data = target.read_bytes()
+        else:
+            args += ["--cipher-algo", "AES256", "--force-mdc", "--symmetric"]
+            data = json.dumps(payload).encode()
+        result = subprocess.run(args, input=data, capture_output=True, pass_fds=(f.fileno(),))
+        require(result.returncode == 0, "service secret operation failed")
+        if payload is None:
+            require(b"[GNUPG:] GOODMDC" in result.stderr, "invalid secret integrity")
+            return validate_secrets(json.loads(result.stdout))
+        with tempfile.TemporaryDirectory(dir=root) as folder:
+            path = Path(folder) / "encrypted"
+            path.write_bytes(result.stdout)
+            path.replace(target)
+
+
+def validate_secrets(data):
+    require(isinstance(data, dict) and data and all(
+        re.fullmatch(r"LLM_API_KEY|PLATFORM_INTERNAL_API_KEY|KIKI_WEBHOOK_TOKEN|KIKI_PEER_TOKEN_[A-Z0-9_]+", k)
+        and isinstance(v, str) and v and "\x00" not in v for k, v in data.items()), "invalid service secret fields")
+    return data
+
+
 def environment(gen):
     extra = json.loads((gen / "config.json").read_text())
     require(all(isinstance(v, str) and re.fullmatch("[A-Z][A-Z0-9_]*", k)
                 for k, v in extra.items()), "expected environment strings")
+    extra.update(service_secrets())
     db = (gen / "database").read_text().strip()
     require(re.fullmatch("ops_[0-9a-f]{16}", db), "invalid database name")
     url = f"postgresql://kiki_app@localhost/{db}?" + urllib.parse.urlencode({"host": str(root / "socket")})
@@ -329,7 +366,7 @@ def main(stack):
     global root, pg_bin, unit, dbunit, port, password
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, default=Path.home() / "kiki-ops")
-    parser.add_argument("action", choices=["keygen", "verify", "prune", "manifest", "install", "backup", "update", "restore", "status", "serve"])
+    parser.add_argument("action", choices=["set-secrets", "keygen", "verify", "prune", "manifest", "install", "backup", "update", "restore", "status", "serve"])
     parser.add_argument("--pg-bin", type=Path)
     parser.add_argument("--port", type=int, default=8090)
     parser.add_argument("--from-backup", type=Path)
@@ -386,6 +423,10 @@ def main(stack):
     config = json.loads((root / "instance.json").read_text())
     pg_bin, port = Path(config["pg_bin"]), config["port"]
     current = (root / "current").resolve()
+    if opts.action == "set-secrets":
+        require(not sys.stdin.isatty(), "provide the complete secret map on stdin")
+        service_secrets(json.load(sys.stdin))
+        return
     if opts.action == "serve":
         os.chdir(current / "release")
         os.execve("bin/kiki-ops", ["kiki-ops"], environment(current))

@@ -23,6 +23,21 @@ class BackupTests(unittest.TestCase):
         self.key.write_text("a" * 64)
         self.key.chmod(0o600)
 
+    def test_encrypted_service_config(self):
+        key = self.base / ".instance.service-key"
+        self.key.rename(key)
+        self.assertEqual(admin.service_secrets(), {})
+        data = {"LLM_API_KEY": "sample-for-roundtrip"}
+        admin.service_secrets(data)
+        store = admin.root / "service-secrets.gpg"
+        self.assertNotIn(b"sample-for-roundtrip", store.read_bytes())
+        self.assertEqual(admin.service_secrets(), data)
+        with self.assertRaises(RuntimeError):
+            admin.service_secrets({"PATH": "bad"})
+        store.write_bytes(store.read_bytes()[:-8])
+        with self.assertRaises(RuntimeError):
+            admin.service_secrets()
+
     def make(self, date):
         plain = self.base / "plain.tar"
         with tempfile.TemporaryDirectory() as work:

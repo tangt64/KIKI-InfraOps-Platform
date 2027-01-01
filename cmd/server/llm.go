@@ -78,9 +78,10 @@ var redactionRules = []struct {
 	replacement string
 }{
 	{regexp.MustCompile(`(?s)-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----`), "[REDACTED PRIVATE KEY]"},
-	{regexp.MustCompile(`(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+`), "Bearer [REDACTED]"},
+	{regexp.MustCompile(`(?i)\b(Basic|Bearer)\s+[A-Za-z0-9._~+/=-]+`), "${1} [REDACTED]"},
+	{regexp.MustCompile(`(?i)(?:set-cookie|cookie)\s*:[^\r\n]*`), "Cookie: [REDACTED]"},
 	{regexp.MustCompile(`(?i)(["']?(?:[a-z0-9]+[_-])*(?:password|passwd|token|secret|api[_-]?key|authorization|private[_-]?key)["']?\s*[:=]\s*)("(?:\\.|[^"\\])*"|'[^']*'|[^\s,;]+)`), "${1}[REDACTED]"},
-	{regexp.MustCompile(`(https?://)[^/@\s:]+:[^/@\s]+@`), "${1}[REDACTED]@"},
+	{regexp.MustCompile(`(?i)((?:https?|postgres(?:ql)?|redis|rediss|amqps?)://)[^/@\s:]+:[^/@\s]+@`), "${1}[REDACTED]@"},
 	{regexp.MustCompile(`(?i)\b(password|passwd|token|secret|api[_-]?key|authorization|private[_-]?key)\b(\s*[:=]\s*)([^\s,;]+)`), "${1}${2}[REDACTED]"},
 }
 

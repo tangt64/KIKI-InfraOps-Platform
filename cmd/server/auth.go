@@ -127,11 +127,14 @@ func effectivePlatformRole(user, role string) string {
 	case "admin", "operator", "viewer":
 		return role
 	}
+	if role != "" || strings.TrimSpace(user) == "" {
+		return "viewer"
+	}
 	admins, operators := os.Getenv("PLATFORM_ADMIN_USERS"), os.Getenv("PLATFORM_OPERATOR_USERS")
 	if containsUser(admins, user) {
 		return "admin"
 	}
-	if containsUser(operators, user) || (strings.Trim(admins, " ,") == "" && strings.Trim(operators, " ,") == "") {
+	if containsUser(operators, user) || (!strings.EqualFold(strings.TrimSpace(os.Getenv("APP_ENV")), "production") && strings.Trim(admins, " ,") == "" && strings.Trim(operators, " ,") == "") {
 		return "operator"
 	}
 	return "viewer"
