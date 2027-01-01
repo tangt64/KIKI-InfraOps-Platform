@@ -6,13 +6,13 @@
 
 **한국어** · [English](README.en.md) · [공식 사이트](https://www.dustbox.kr/kiki-ops/) · [관리자 매뉴얼](docs/admin-guide.ko.md) · [Go CLI](docs/go-cli.md)
 
-[![Build main](https://github.com/tangt64/KIKI-InfraOps-Platform/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/tangt64/KIKI-InfraOps-Platform/actions/workflows/build.yml) · [v1.1.0-beta.2](https://github.com/tangt64/KIKI-InfraOps-Platform/releases/tag/v1.1.0-beta.2) · [안정 버전 v1.0.0](https://github.com/tangt64/KIKI-InfraOps-Platform/releases/tag/v1.0.0)
+[![Build main](https://github.com/tangt64/KIKI-InfraOps-Platform/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/tangt64/KIKI-InfraOps-Platform/actions/workflows/build.yml) · [v1.1.0-beta.3](https://github.com/tangt64/KIKI-InfraOps-Platform/releases/tag/v1.1.0-beta.3) · [안정 버전 v1.0.0](https://github.com/tangt64/KIKI-InfraOps-Platform/releases/tag/v1.0.0)
 
 Ansible 작업을 한국어로 작성하고 검증·모의 실행·승인·실행·로그 확인까지 한 화면에서 관리하는 운영 도구입니다. Go CLI에서도 같은 작업 이력과 권한 정책을 사용합니다.
 
-> **베타 안내** — v1.1.0-beta.2에서는 로그인 화면과 대시보드, 브라우저 탭에 새 고양이 아이콘이 표시됩니다. 대시보드에서 설치 버전을 확인하세요. 운영 배포 전 별도 환경에서 테스트하세요.
+> **베타 안내** — v1.1.0-beta.3은 운영 권한 기본값을 강화하고 서비스 인증정보 암호화 저장과 실행 로그 마스킹을 개선했습니다. 운영 배포 전에 별도 환경에서 테스트하세요.
 
-![KIKI OPS v1.1.0-beta.2 대시보드 · 설치 직후](https://github.com/tangt64/KIKI-InfraOps-Platform/releases/download/v1.1.0-beta.2/dashboard-v1.1.0-beta.2.png)
+[Linux AMD64 설치 파일](https://github.com/tangt64/KIKI-InfraOps-Platform/releases/download/v1.1.0-beta.3/kiki-ops-linux-amd64-1.1.0-beta.3.tar.gz) · [SHA-256](https://github.com/tangt64/KIKI-InfraOps-Platform/releases/download/v1.1.0-beta.3/kiki-ops-linux-amd64-1.1.0-beta.3.tar.gz.sha256) · [릴리스 노트](docs/releases/v1.1.0-beta.3.ko.md)
 
 ## 주요 기능
 
@@ -29,13 +29,13 @@ Ansible 작업을 한국어로 작성하고 검증·모의 실행·승인·실�
 
 ```bash
 set -e
-base=https://github.com/tangt64/KIKI-InfraOps-Platform/releases/download/v1.1.0-beta.2
-file=kiki-ops-linux-amd64-1.1.0-beta.2.tar.gz
+base=https://github.com/tangt64/KIKI-InfraOps-Platform/releases/download/v1.1.0-beta.3
+file=kiki-ops-linux-amd64-1.1.0-beta.3.tar.gz
 curl -fLO "$base/$file"
 curl -fLO "$base/$file.sha256"
 sha256sum -c "$file.sha256"
 tar -xzf "$file"
-admin=./kiki-ops-1.1.0-beta.2/kiki-admin
+admin=./kiki-ops-1.1.0-beta.3/kiki-admin
 python3 "$admin" install --pg-bin "$(pg_config --bindir)"
 python3 "$admin" status
 ```
